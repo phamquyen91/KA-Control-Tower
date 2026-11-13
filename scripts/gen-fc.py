@@ -159,9 +159,14 @@ def render(best):
 
 
 def splice(source, marker, body):
+    """Thay ruột một mảng, giữ nguyên dòng `];` đóng mảng.
+
+    Mốc kết thúc là "\n];" nên PHẢI trả lại dấu xuống dòng đó, nếu không dòng
+    cuối thành `...],];` và lần chạy sau không còn mốc để tìm.
+    """
     start = source.index(marker) + len(marker)
     end = source.index("\n];", start)
-    return source[:start] + "\n" + body + source[end + 1:]
+    return source[:start] + "\n" + body + "\n" + source[end + 1:]
 
 
 def main():

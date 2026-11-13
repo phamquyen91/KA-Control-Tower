@@ -75,6 +75,31 @@ export function dayBefore(date: string): string {
   return d.toISOString().slice(0, 10);
 }
 
+/** Ngày cuối cùng của một tháng "YYYY-MM". */
+function lastDayOf(month: string): string {
+  const [y, m] = month.split("-").map(Number);
+  return new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10);
+}
+
+/**
+ * Ngày chốt dữ liệu thật sự.
+ *
+ * Mặc định là hôm qua — sheet chạy mỗi sáng nạp số của ngày hôm trước. Nhưng
+ * nếu nguồn ngừng sinh dữ liệu cho tháng hiện tại (đã xảy ra: sang tháng 11
+ * mà tab `vol` vẫn dừng ở tháng 10 dù sheet vẫn chạy mỗi sáng), thì khai "chốt
+ * tới hôm qua" là nói sai. Kẹp lại ở ngày cuối tháng cuối cùng CÓ dữ liệu.
+ *
+ * Sai sót này không chỉ nằm ở dòng ghi chú: ngày chốt còn là mốc cắt FC luỹ kế
+ * và cắt AOP của tháng đang chạy, nên khai khống sẽ kéo theo cả hai tỷ lệ sai.
+ */
+function dataThroughFor(months: string[], today: string): string {
+  const yesterday = dayBefore(today);
+  const latest = months[months.length - 1];
+  if (!latest) return yesterday;
+  const endOfLatest = lastDayOf(latest);
+  return endOfLatest < yesterday ? endOfLatest : yesterday;
+}
+
 /* ------------------------------------------------------------------------ */
 /* Service account → access token                                            */
 /* ------------------------------------------------------------------------ */
@@ -218,15 +243,20 @@ const loadLive = unstable_cache(
   { revalidate: REVALIDATE_SECONDS, tags: ["sheet"] },
 );
 
+function monthsIn(vol: ParsedVol): string[] {
+  return [...new Set(vol.rows.map((r) => r.month))].sort();
+}
+
 function snapshotDatasets(fallbackReason: string | null): Datasets {
+  const vol = parseVol(VOL_SNAPSHOT);
   return {
-    vol: parseVol(VOL_SNAPSHOT),
+    vol,
     campaign: CAMPAIGN_SNAPSHOT,
     opr: parseOpr(OPR_SNAPSHOT),
     source: {
       kind: "snapshot",
       snapshotAt: SNAPSHOT_AT,
-      dataThrough: dayBefore(SNAPSHOT_AT),
+      dataThrough: dataThroughFor(monthsIn(vol), SNAPSHOT_AT),
       fetchedAt: null,
       fallbackReason,
     },
@@ -243,7 +273,8 @@ export const getDatasets = cache(async (): Promise<Datasets> => {
   try {
     const live = await loadLive();
     // Ngày chốt suy từ lúc ĐỌC chứ không phải lúc cache: sheet nạp số mỗi
-    // sáng cho hôm trước, nên tới ngày nào thì số dừng ở hôm trước ngày đó.
+    // sáng cho hôm trước. Kẹp thêm theo tháng cuối thật sự có dữ liệu, phòng
+    // khi nguồn ngừng sinh số cho tháng hiện tại.
     const today = todayVn();
     return {
       vol: live.vol,
@@ -252,7 +283,7 @@ export const getDatasets = cache(async (): Promise<Datasets> => {
       source: {
         kind: "live",
         snapshotAt: today,
-        dataThrough: dayBefore(today),
+        dataThrough: dataThroughFor(monthsIn(live.vol), today),
         fetchedAt: live.fetchedAt,
         fallbackReason: null,
       },

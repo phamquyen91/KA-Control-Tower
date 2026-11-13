@@ -213,11 +213,19 @@ npx tsx --conditions=react-server scripts/gen-snapshot.ts workbook.json 2026-09-
 Bản chụp đi qua đúng `sheetParse.ts` như đường live nên không thể lệch cách hiểu
 cột. Tab `DD` (~20k dòng) được gom trước khi ghi; `vol` và `DD OPR` giữ thô.
 
-### Ngày chốt dữ liệu suy từ ngày đọc
+### Ngày chốt dữ liệu suy từ ngày đọc, có kẹp trần
 
-Sheet chạy tự động mỗi sáng, nạp số của **ngày hôm trước**. Nên `dataThrough` =
-ngày đọc − 1 (giờ Việt Nam), không khai tay. Bản chụp thì lấy ngày sinh − 1.
-Mức hoàn thành FC của tháng đang chạy dựa trực tiếp vào con số này.
+Sheet chạy tự động mỗi sáng, nạp số của **ngày hôm trước**. Nên `dataThrough`
+= ngày đọc − 1 (giờ Việt Nam), không khai tay.
+
+Nhưng chỉ vậy chưa đủ: nguồn đã từng **vẫn chạy mỗi sáng mà không sinh dữ
+liệu cho tháng hiện tại** (13/11 mà tab `vol` vẫn dừng ở tháng 10). Vì vậy
+`dataThrough` còn bị kẹp xuống ngày cuối của tháng cuối cùng THẬT SỰ có dữ
+liệu. Không kẹp thì app khai "chốt tới hôm qua" trong khi số dừng từ hai tuần
+trước — và vì ngày chốt còn là mốc cắt FC luỹ kế lẫn cắt AOP của tháng đang
+chạy, khai khống sẽ kéo theo cả hai tỷ lệ sai.
+
+Bản chụp áp cùng quy tắc, tính từ ngày sinh bản chụp.
 
 ### Cấu trúc sheet mà parser tin vào
 
