@@ -4,6 +4,7 @@ import { getBizDataset, type BizDataset } from "./bizData";
 import { BIZ_SOURCE_URL, WEIGHT_ORDER } from "./labels";
 import {
   aopCompletion,
+  aopRevisedCompletion,
   bandShareByMonth,
   fcCompletion,
   laneShareByMonth,
@@ -41,6 +42,8 @@ export interface ScopePayload {
     gtc: number;
     fcTotal: number | null;
     aopTotal: number | null;
+    /** Mức hoàn thành AOP H2 hiệu chỉnh; null ở T1–T6 vì bản này chỉ có nửa cuối năm. */
+    aopRevisedTotal: number | null;
     fcByBand: Record<string, number | null>;
     aopByBand: Record<string, number | null>;
   }[];
@@ -87,6 +90,7 @@ function buildScope(ds: BizDataset, scope: DataScope): ScopePayload {
       gtc: p.gtc,
       fcTotal: fcCompletion(ds, scope, p.month, p.created) ?? null,
       aopTotal: aopCompletion(scope, p.month, p.gtc) ?? null,
+      aopRevisedTotal: aopRevisedCompletion(scope, p.month, p.gtc) ?? null,
       fcByBand: Object.fromEntries(
         WEIGHT_ORDER.map((band) => {
           const cell = p.bands.find((b) => b.band === band);

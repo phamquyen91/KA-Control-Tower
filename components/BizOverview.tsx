@@ -533,6 +533,19 @@ function ScopeCell({
           ),
         }))
       : []),
+    // Chỉ chart GTTC mới có đường này: AOP hiệu chỉnh cùng gốc so sánh với
+    // AOP đầu năm. T1–T6 trả null nên đường tự ngắt ở nửa đầu năm.
+    ...(isCreated
+      ? []
+      : [
+          {
+            key: "AOP-revised",
+            label: "Tổng vs AOP revised",
+            dashed: false,
+            className: chart.lineRevised,
+            values: data.points.map((p) => p.aopRevisedTotal),
+          },
+        ]),
   ];
 
   return (
@@ -631,6 +644,12 @@ function Legend({
         <i className={styles.lnTotal} />
         Tổng vs {target}
       </span>
+      {target === "AOP" && (
+        <span>
+          <i className={styles.lnRevised} />
+          Tổng vs AOP revised
+        </span>
+      )}
       {stacked && (
         <span>
           <i className={styles.lnDashed} />

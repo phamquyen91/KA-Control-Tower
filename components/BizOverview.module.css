@@ -331,11 +331,17 @@
 }
 
 .lnTotal,
-.lnDashed {
+.lnDashed,
+.lnRevised {
   width: 16px;
   height: 0;
   display: inline-block;
   border-top: 2px solid var(--orange-dark);
+}
+
+/* Khớp với .lineRevised của VolumeChart. */
+.lnRevised {
+  border-top-color: var(--blue);
 }
 
 .lnDashed {

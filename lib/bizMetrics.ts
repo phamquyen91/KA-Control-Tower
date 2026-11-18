@@ -9,7 +9,7 @@ import {
   type Lane,
   type WeightBand,
 } from "./labels";
-import { aopFor, aopThrough, fcFor, fcThrough } from "./targetData";
+import { aopFor, aopRevisedFor, aopThrough, fcFor, fcThrough } from "./targetData";
 import { formatMonth, formatMonthShort } from "./format";
 import type { DataScope } from "./tabs";
 
@@ -210,6 +210,18 @@ export const aopCompletion = (
   gtc: number,
   band?: WeightBand,
 ) => ratioOf(gtc, aopFor(scope, month, band));
+
+/**
+ * Mức hoàn thành AOP H2 đã hiệu chỉnh — cùng cách tính với `aopCompletion`,
+ * chỉ khác bảng mục tiêu. Trả undefined cho T1–T6 (bản hiệu chỉnh không phủ),
+ * để giao diện ngắt đường thay vì vẽ 0%.
+ */
+export const aopRevisedCompletion = (
+  scope: DataScope,
+  month: string,
+  gtc: number,
+  band?: WeightBand,
+) => ratioOf(gtc, aopRevisedFor(scope, month, band));
 
 export interface ProgressStat {
   gtc: number;

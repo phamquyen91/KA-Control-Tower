@@ -104,6 +104,14 @@
   color: var(--success);
 }
 
+/* Đường AOP H2 hiệu chỉnh. Chart GTTC đang toàn tông cam/vàng/lục, nên dùng
+   xanh đậm để tách hẳn ra — người xem phải phân biệt được ngay đâu là mục
+   tiêu đầu năm, đâu là bản FIN hiệu chỉnh. */
+.lineRevised {
+  stroke: var(--blue);
+  color: var(--blue);
+}
+
 /* ---- Tương tác ---- */
 
 .hit {

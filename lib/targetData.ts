@@ -113,6 +113,41 @@ const AOP_RAW: TargetTuple[] = [
   ["2026-12", "SPE", "total", 8500000],
 ];
 
+// AOP H2 REVISED — bản FIN hiệu chỉnh giữa năm cho nửa cuối 2026, chỉ có
+// T7–T12. Nguồn: "Shopee_AOP H2 revised.xlsx" (Trần Thị Lài, 19/10/2026),
+// khối "Volume (đơn)": dòng Ecom = SPE, Bulky 10kg-15kg = <15kg, 15kg+ =
+// >=15kg. Đã đối chiếu: hai band cộng lại bằng đúng dòng Bulky Total ở cả 6
+// tháng.
+//
+// CHỈ DÙNG ĐỂ VẼ THÊM MỘT ĐƯỜNG trên chart GTTC. Mọi ô số tổng (YTD, MTD,
+// thẻ tiến độ) vẫn tính theo AOP đầu năm — đây là yêu cầu rõ ràng, đừng
+// "thống nhất" hai bảng lại.
+//
+// Lưu ý về gốc so sánh: file chỉ ghi "Volume (đơn)" và ô A1 chú "GTTC =
+// Created x 95%", nên không chắc tuyệt đối số này là Created hay GTTC. Đã
+// chốt dùng như GTTC để đặt cạnh AOP đầu năm. Nếu sau này FIN xác nhận là
+// Created thì phải chuyển đường này sang chart Created, không phải nhân 95%.
+const AOP_REVISED_RAW: TargetTuple[] = [
+  ["2026-07", "SPB", "<15kg", 875283],
+  ["2026-08", "SPB", "<15kg", 927292],
+  ["2026-09", "SPB", "<15kg", 1107995],
+  ["2026-10", "SPB", "<15kg", 1280133],
+  ["2026-11", "SPB", "<15kg", 1420127],
+  ["2026-12", "SPB", "<15kg", 1507634],
+  ["2026-07", "SPB", ">=15kg", 1206633],
+  ["2026-08", "SPB", ">=15kg", 1740878],
+  ["2026-09", "SPB", ">=15kg", 1859910],
+  ["2026-10", "SPB", ">=15kg", 2214463],
+  ["2026-11", "SPB", ">=15kg", 2230923],
+  ["2026-12", "SPB", ">=15kg", 2313239],
+  ["2026-07", "SPE", "total", 7028975],
+  ["2026-08", "SPE", "total", 7221140],
+  ["2026-09", "SPE", "total", 6988200],
+  ["2026-10", "SPE", "total", 7221140],
+  ["2026-11", "SPE", "total", 6988200],
+  ["2026-12", "SPE", "total", 7221140],
+];
+
 const toRows = (raw: TargetTuple[]): TargetRow[] =>
   raw.map(([month, scope, band, value]) => ({ month, scope, band, value }));
 
@@ -121,6 +156,9 @@ export const FC_CREATED: TargetRow[] = toRows(FC_RAW);
 
 /** AOP theo tháng (đối chiếu với GTTC volume). */
 export const AOP_GTTC: TargetRow[] = toRows(AOP_RAW);
+
+/** AOP H2 đã hiệu chỉnh — chỉ T7–T12, chỉ dùng cho đường phụ trên chart. */
+export const AOP_REVISED: TargetRow[] = toRows(AOP_REVISED_RAW);
 
 function pick(rows: TargetRow[], scope: DataScope, month: string, band: WeightBand | "total") {
   return rows.find((r) => r.scope === scope && r.month === month && r.band === band)?.value;
@@ -143,6 +181,10 @@ export const fcFor = (scope: DataScope, month: string, band?: WeightBand) =>
 
 export const aopFor = (scope: DataScope, month: string, band?: WeightBand) =>
   band ? pick(AOP_GTTC, scope, month, band) : total(AOP_GTTC, scope, month);
+
+/** Trả undefined cho T1–T6: bản hiệu chỉnh chỉ phát hành cho nửa cuối năm. */
+export const aopRevisedFor = (scope: DataScope, month: string, band?: WeightBand) =>
+  band ? pick(AOP_REVISED, scope, month, band) : total(AOP_REVISED, scope, month);
 
 // ---------------------------------------------------------------------------
 // FC theo TỪNG NGÀY. Dùng để so sản lượng của tháng đang chạy với đúng phần FC

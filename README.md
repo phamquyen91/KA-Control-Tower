@@ -290,6 +290,24 @@ Hai loại mục tiêu khác hẳn nhau về ý nghĩa:
 | --- | --- | --- |
 | **FC** | File forecast SPE gửi hằng tháng | Sản lượng **Created** |
 | **AOP** | Kế hoạch năm, nhập tay trong `lib/targetData.ts` | **GTTC** |
+| **AOP revised** | Bản FIN hiệu chỉnh giữa năm, chỉ T7–T12 | **GTTC**, chỉ vẽ một đường |
+
+### AOP revised chỉ là một đường trên chart
+
+`AOP_REVISED_RAW` trong `lib/targetData.ts` giữ bản hiệu chỉnh H2 mà FIN chốt
+cho KA (nguồn: `Shopee_AOP H2 revised.xlsx`, 19/10/2026). Nó **chỉ** sinh ra
+đường "Tổng vs AOP revised" trên chart GTTC Volume. Mọi ô số tổng — YTD, MTD,
+thẻ tiến độ — vẫn tính theo AOP đầu năm. Đừng gộp hai bảng lại: giữ được cả
+hai mới thấy được khoảng cách giữa cam kết đầu năm và bản hiệu chỉnh.
+
+Bản hiệu chỉnh không phủ T1–T6 nên `aopRevisedFor` trả `undefined` ở nửa đầu
+năm, và đường tự đứt quãng ở đó thay vì tụt xuống 0%.
+
+Một điểm chưa chắc chắn, ghi lại để sau này khỏi đoán: file nguồn chỉ ghi
+"Volume (đơn)", ô A1 chú "GTTC = Created x 95%", nên không khẳng định được số
+đó là Created hay GTTC. Đã chốt dùng như **GTTC** để đặt cạnh AOP đầu năm. Nếu
+FIN xác nhận là Created thì phải **chuyển đường này sang chart Created Volume**,
+chứ không phải nhân 95% vào.
 
 ### Cập nhật FC khi SPE gửi file mới
 
