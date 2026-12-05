@@ -282,6 +282,20 @@ chạy 27/30 ngày nhưng FC nói 92,1% sản lượng tháng rơi vào quãng �
 Ô **MTD** cố tình khác: nó so với AOP **trọn tháng** vì câu hỏi ở đó là "đã đi
 được bao nhiêu phần mục tiêu tháng", không phải "có bám kịp nhịp không".
 
+## Số gộp từ thư mục BI (page Kinh doanh và Campaign)
+
+Từ bản dựng theo mock-up v3, hai page đọc thêm số đã gộp từ thư mục BI "KAS
+tower control" qua 3 tab `agg_vol_wk`, `agg_cp`, `agg_meta` trong sheet đích,
+do Apps Script `scripts/apps-script/Code.gs` ghi mỗi sáng. Cài đặt: xem
+[docs/cai-dat-apps-script.md](docs/cai-dat-apps-script.md).
+
+- Số so AOP theo tháng (Bulky, Express) vẫn lấy tab `vol` — cắt đúng ranh giới
+  tháng. Số theo tuần, vùng, đội lấy, tấn và toàn bộ Shopee Reverse lấy từ
+  nguồn tuần; tháng quy từ tuần (tuần tính vào tháng chứa thứ Năm) là gần đúng.
+- YoY dùng GTTC 2025 trong `lib/gttc2025.ts` vì nguồn tuần chỉ có từ 29/12/2025.
+- Payload: `lib/bizV2.ts`, `lib/campaignV2.ts`; giao diện: `components/BizPageV2.tsx`,
+  `components/CampaignPageV2.tsx`, bộ thành phần chung `components/dash/`.
+
 ## Mục tiêu: FC và AOP
 
 Hai loại mục tiêu khác hẳn nhau về ý nghĩa:

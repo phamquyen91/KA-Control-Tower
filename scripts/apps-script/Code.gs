@@ -1,0 +1,252 @@
+/**
+ * KA Control Tower — gộp dữ liệu nguồn thành bảng nhỏ cho web đọc.
+ *
+ * CHẠY Ở ĐÂU: Apps Script gắn với sheet đích "KA control tower dest"
+ * (Extensions → Apps Script), dưới tài khoản sở hữu sheet đích. Tài khoản đó
+ * phải được share quyền XEM 4 file nguồn trong folder BI.
+ *
+ * VÌ SAO PHẢI GỘP: mỗi file nguồn ~400 nghìn dòng theo tuần × tỉnh lấy × tỉnh
+ * giao × lane × khối lượng × đội. Web chỉ cần tổng theo từng chiều, nên gộp
+ * xong còn vài chục nghìn dòng, đọc qua Sheets API trong vài giây.
+ *
+ * CÙNG MỘT LOGIC CHO HAI ĐƯỜNG: phần "hàm gộp" bên dưới là JavaScript thuần,
+ * không gọi Apps Script. Script tạo bản chụp trong repo (scripts/gen-snapshot-v2.mjs)
+ * nạp chính file này để gộp số, nên bản chụp và bản chạy hằng ngày không thể
+ * hiểu cột khác nhau. Sửa logic thì sửa ở đây.
+ *
+ * CÀI ĐẶT: xem docs/cai-dat-apps-script.md.
+ */
+
+var CFG = {
+  sources: {
+    created: { id: "1bXLf3j8r8w1sOl2L62bFLXNgzGu3rIKgSWdT8ye2hmU", tab: "vol_created_wk", metric: "vol_created" },
+    orderdate: { id: "1e7JdAEImTw20Xyf50bJCWafJl3zrkC3MQX0BnawzQao", tab: "vol_orderdate_wk", metric: "vol_orderdate" },
+    gtc: { id: "187mGoV_sfL0d4a-G8Xz6vfNxH-QO6W0C0Z3dZlfFCMM", tab: "vol_gtc_wk", metric: "vol_gtc" },
+  },
+  cp: { id: "1WI5CrcFrTgDR4FNS8Un9RR-oHEvkdJWCj8OUTc2BFtk", vol: "CP_VOL", opr: "CP_OPR", odr: "CP_ODR" },
+  // Sheet đích mà web đọc bằng service account.
+  destId: "1dK61YVEnTxhnD8Kc1dIkhVmhVxcablJCJrlUwomjpMg",
+  out: { vol: "agg_vol_wk", cp: "agg_cp", meta: "agg_meta" },
+  chunkRows: 50000,
+};
+
+/* ======================================================================= */
+/* Hàm gộp — JavaScript thuần, dùng chung cho Apps Script và Node           */
+/* ======================================================================= */
+
+var VOL_HEADER = ["week", "clientid", "source", "dim", "value", "vol", "tan", "tan_rdc"];
+var CP_HEADER = ["period", "type", "day", "clientid", "metric", "dim", "value", "n", "ok"];
+
+/** Chỉ số cột theo tên; thiếu cột bắt buộc thì dừng hẳn thay vì ra số 0. */
+function colIndex(header, names) {
+  var idx = {};
+  var norm = header.map(function (h) { return String(h == null ? "" : h).trim().toLowerCase(); });
+  names.forEach(function (n) {
+    var i = norm.indexOf(n.toLowerCase());
+    if (i < 0) throw new Error("Thiếu cột \"" + n + "\"");
+    idx[n] = i;
+  });
+  return idx;
+}
+
+function num(v) {
+  if (typeof v === "number") return v;
+  var n = Number(String(v == null ? "" : v).replace(/,/g, ""));
+  return isFinite(n) ? n : 0;
+}
+
+function txt(v) { return String(v == null ? "" : v).trim(); }
+
+/** Ngày dạng YYYY-MM-DD, chịu được cả Date của Apps Script lẫn chuỗi. */
+function isoDate(v) {
+  if (v instanceof Date) {
+    var y = v.getFullYear(), m = v.getMonth() + 1, d = v.getDate();
+    return y + "-" + (m < 10 ? "0" : "") + m + "-" + (d < 10 ? "0" : "") + d;
+  }
+  return txt(v).slice(0, 10);
+}
+
+/**
+ * Bản đồ tỉnh → vùng, suy từ chính dữ liệu: cột region_giao_new là vùng của
+ * tỉnh giao. Dùng lại cho tỉnh lấy, để hai phía cùng một định nghĩa vùng.
+ */
+function regionMapFrom(rows) {
+  var h = colIndex(rows[0], ["toprovince_new", "region_giao_new"]);
+  var map = {};
+  for (var i = 1; i < rows.length; i++) {
+    var p = txt(rows[i][h.toprovince_new]), r = txt(rows[i][h.region_giao_new]);
+    if (p && r && !map[p]) map[p] = r;
+  }
+  return map;
+}
+
+/**
+ * Gộp một file sản lượng tuần. Mỗi dòng nguồn được cộng vào đúng một ô của
+ * từng chiều; các chiều độc lập nên cộng mọi giá trị của một chiều luôn ra
+ * đúng tổng (ALL). Kết quả cộng dồn vào `acc` để gộp nhiều file một lần.
+ */
+function aggregateVol(rows, source, regionMap, acc) {
+  var h = colIndex(rows[0], ["timeview", "clientid", "region_giao_new", "fromprovince_new", "lane_new",
+    "weight_range", "pick_wh_type", "deli_wh_type", "weight_tan", "weight_rdc_tan"]);
+  var volName = CFG.sources[source].metric;
+  var hv = colIndex(rows[0], [volName])[volName];
+  for (var i = 1; i < rows.length; i++) {
+    var r = rows[i];
+    var week = isoDate(r[h.timeview]);
+    if (!week) continue;
+    var cid = txt(r[h.clientid]);
+    var vol = num(r[hv]), tan = num(r[h.weight_tan]), rdc = num(r[h.weight_rdc_tan]);
+    var pickReg = regionMap[txt(r[h.fromprovince_new])] || "?";
+    var pickWh = txt(r[h.pick_wh_type]) || "?";
+    var dims = [
+      ["ALL", "ALL"],
+      ["WEIGHT", txt(r[h.weight_range])],
+      ["LANE", txt(r[h.lane_new])],
+      ["PICK_REGION", pickReg],
+      ["DELI_REGION", txt(r[h.region_giao_new]) || "?"],
+      ["PICK_WH", pickWh],
+      ["DELI_WH", txt(r[h.deli_wh_type]) || "?"],
+      ["PICK_WH_REGION", pickWh + "|" + pickReg],
+    ];
+    for (var j = 0; j < dims.length; j++) {
+      var k = week + "\u0001" + cid + "\u0001" + source + "\u0001" + dims[j][0] + "\u0001" + dims[j][1];
+      var a = acc[k] || (acc[k] = [0, 0, 0]);
+      a[0] += vol; a[1] += tan; a[2] += rdc;
+    }
+  }
+  return acc;
+}
+
+function volRows(acc) {
+  var out = [VOL_HEADER];
+  Object.keys(acc).sort().forEach(function (k) {
+    var p = k.split("\u0001"), a = acc[k];
+    out.push([p[0], p[1], p[2], p[3], p[4], Math.round(a[0]), round3(a[1]), round3(a[2])]);
+  });
+  return out;
+}
+
+function round3(x) { return Math.round(x * 1000) / 1000; }
+
+/**
+ * Gộp ba tab campaign (CP_VOL, CP_OPR, CP_ODR). Giữ n (số đơn trong mẫu) và
+ * ok (số đơn đúng hạn) để web tự chia sau khi cộng, không lấy trung bình tỷ lệ.
+ * Ngày nền "D0 (avg 7d)" là số bình quân một ngày nên có phần lẻ — giữ nguyên.
+ */
+function aggregateCp(tabs, regionMap) {
+  var acc = {};
+  function add(period, type, day, cid, metric, dim, value, n, ok) {
+    var k = [period, type, day, cid, metric, dim, value].join("\u0001");
+    var a = acc[k] || (acc[k] = [0, 0]);
+    a[0] += n; a[1] += ok;
+  }
+  function each(rows, metric, nCol, okCol, provCol, side) {
+    var need = ["period_label", "type", "day_offset", "clientid", provCol, "seller_type", side === "deli" ? "deli_wh_type" : "pick_wh_type", nCol];
+    if (okCol) need.push(okCol);
+    var h = colIndex(rows[0], need);
+    var whCol = side === "deli" ? "deli_wh_type" : "pick_wh_type";
+    // Cột năm KHÔNG bắt buộc. Có thì nhãn kỳ thành "CP 11.11/2027" để các kỳ
+    // cùng tên của hai năm không cộng dồn vào nhau (cần cho YoY campaign).
+    var yearCol = rows[0].indexOf("year");
+    for (var i = 1; i < rows.length; i++) {
+      var r = rows[i];
+      var period = txt(r[h.period_label]);
+      if (!period) continue;
+      if (yearCol >= 0 && txt(r[yearCol])) period += "/" + txt(r[yearCol]).slice(0, 4);
+      var type = txt(r[h.type]), day = txt(r[h.day_offset]), cid = txt(r[h.clientid]);
+      var n = num(r[h[nCol]]), ok = okCol ? num(r[h[okCol]]) : 0;
+      var reg = regionMap[txt(r[h[provCol]])] || "?";
+      var dims = [["ALL", "ALL"], ["REGION", reg], ["SELLER", txt(r[h.seller_type]) || "?"], ["WH", txt(r[h[whCol]]) || "?"]];
+      for (var j = 0; j < dims.length; j++) add(period, type, day, cid, metric, dims[j][0], dims[j][1], n, ok);
+    }
+  }
+  each(tabs.vol, "vol_created", "vol_created", null, "fromprovince_new", "pick");
+  each(tabs.opr, "opr", "total_orders_in_sample", "ontime_opr_count", "fromprovince_new", "pick");
+  each(tabs.odr, "odr", "total_orders_in_sample", "ontime_deli_odr_count", "toprovince_new", "deli");
+  var out = [CP_HEADER];
+  Object.keys(acc).sort().forEach(function (k) {
+    var p = k.split("\u0001"), a = acc[k];
+    out.push([p[0], p[1], p[2], p[3], p[4], p[5], p[6], Math.round(a[0] * 100) / 100, Math.round(a[1] * 100) / 100]);
+  });
+  return out;
+}
+
+/** Tuần mới nhất có dữ liệu của mỗi nguồn — web dùng để ghi "số chốt tới". */
+function latestWeeks(acc) {
+  var last = {};
+  Object.keys(acc).forEach(function (k) {
+    var p = k.split("\u0001");
+    if (!last[p[2]] || p[0] > last[p[2]]) last[p[2]] = p[0];
+  });
+  return last;
+}
+
+/* ======================================================================= */
+/* Phần chạy trong Apps Script                                              */
+/* ======================================================================= */
+
+/** Đọc cả tab theo từng khúc để không vượt giới hạn bộ nhớ một lần gọi. */
+function readTab_(id, tab) {
+  var sh = SpreadsheetApp.openById(id).getSheetByName(tab);
+  if (!sh) throw new Error("Không thấy tab " + tab + " trong file " + id);
+  var last = sh.getLastRow(), cols = sh.getLastColumn(), rows = [];
+  for (var start = 1; start <= last; start += CFG.chunkRows) {
+    var n = Math.min(CFG.chunkRows, last - start + 1);
+    rows = rows.concat(sh.getRange(start, 1, n, cols).getValues());
+  }
+  return rows;
+}
+
+function writeTab_(ss, name, rows) {
+  var sh = ss.getSheetByName(name) || ss.insertSheet(name);
+  sh.clearContents();
+  for (var start = 0; start < rows.length; start += CFG.chunkRows) {
+    var part = rows.slice(start, start + CFG.chunkRows);
+    sh.getRange(start + 1, 1, part.length, part[0].length).setValues(part);
+  }
+}
+
+/** Chạy hằng ngày bằng trigger (xem docs/cai-dat-apps-script.md). */
+function runDaily() {
+  var t0 = new Date();
+  // FC tháng (Fc.gs): chỉ bóc lại khi folder FC có thay đổi. Lỗi FC không
+  // được chặn phần sản lượng — web vẫn còn FC cũ trong tab hoặc trong repo.
+  try { runFc(false); } catch (e) { console.error("runFc lỗi: " + e.message); }
+  var raw = {};
+  Object.keys(CFG.sources).forEach(function (s) { raw[s] = readTab_(CFG.sources[s].id, CFG.sources[s].tab); });
+  var regionMap = regionMapFrom(raw.gtc);
+  var acc = {};
+  Object.keys(raw).forEach(function (s) { aggregateVol(raw[s], s, regionMap, acc); raw[s] = null; });
+  var cp = aggregateCp({
+    vol: readTab_(CFG.cp.id, CFG.cp.vol),
+    opr: readTab_(CFG.cp.id, CFG.cp.opr),
+    odr: readTab_(CFG.cp.id, CFG.cp.odr),
+  }, regionMap);
+  var dest = SpreadsheetApp.openById(CFG.destId);
+  var vol = volRows(acc);
+  writeTab_(dest, CFG.out.vol, vol);
+  writeTab_(dest, CFG.out.cp, cp);
+  var last = latestWeeks(acc);
+  writeTab_(dest, CFG.out.meta, [
+    ["key", "value"],
+    ["refreshed_at", Utilities.formatDate(new Date(), "Asia/Ho_Chi_Minh", "yyyy-MM-dd HH:mm")],
+    ["last_week_created", last.created || ""],
+    ["last_week_orderdate", last.orderdate || ""],
+    ["last_week_gtc", last.gtc || ""],
+    ["vol_rows", vol.length - 1],
+    ["cp_rows", cp.length - 1],
+    ["seconds", Math.round((new Date() - t0) / 1000)],
+  ]);
+}
+
+/** Tạo trigger chạy mỗi sáng 8–9 giờ. Chạy tay một lần khi cài. */
+function installTrigger() {
+  ScriptApp.getProjectTriggers().forEach(function (t) {
+    if (t.getHandlerFunction() === "runDaily") ScriptApp.deleteTrigger(t);
+  });
+  ScriptApp.newTrigger("runDaily").timeBased().everyDays(1).atHour(8).inTimezone("Asia/Ho_Chi_Minh").create();
+}
+
+if (typeof module !== "undefined") {
+  module.exports = { CFG: CFG, regionMapFrom: regionMapFrom, aggregateVol: aggregateVol, volRows: volRows, aggregateCp: aggregateCp, latestWeeks: latestWeeks };
+}

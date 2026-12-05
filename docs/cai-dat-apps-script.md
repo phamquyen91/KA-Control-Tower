@@ -1,0 +1,97 @@
+# Cài Apps Script gộp dữ liệu BI cho Control Tower
+
+Page **Tình hình kinh doanh** và **Campaign Shopee** đọc số đã gộp từ thư mục BI
+"KAS tower control" (3 file sản lượng tuần + file "CP OPR ODR"). Các file gốc
+mỗi file ~400 nghìn dòng, nằm trong Workspace GHN — service account của web
+không được share file GHN, nên việc gộp chạy bằng Apps Script dưới tài khoản
+sở hữu sheet đích **KA control tower dest**, ghi kết quả vào 3 tab:
+
+| Tab | Nội dung |
+|---|---|
+| `agg_vol_wk` | tuần × client × nguồn (created / orderdate / gtc) × chiều (ALL, WEIGHT, LANE, PICK_REGION, DELI_REGION, PICK_WH, DELI_WH, PICK_WH_REGION) |
+| `agg_cp` | kỳ campaign × CP/ngày thường × D/D+1 × client × chỉ số (vol_created, opr, odr) × chiều (ALL, REGION, SELLER, WH), giữ tử số và mẫu số |
+| `agg_meta` | giờ chạy, tuần mới nhất của từng nguồn, số dòng |
+| `fc_daily` | FC theo ngày × kênh × block weight × loại (`assigned` = số tạo, `orderdate` = Pickup + Dropoff), bóc từ folder FC tháng |
+| `fc_daily_meta` | giờ bóc FC, số file, cảnh báo (file không đoán được kênh/block, Total ≠ Pickup + Dropoff…) |
+
+Chưa có 3 tab này thì web tự dùng bản chụp trong repo (`lib/snapshot/agg.ts`)
+và ghi rõ "bản chụp ngày …" ở chân trang.
+
+File **"Phiếu Inhouse - IH"** không thuộc phạm vi script này.
+
+## 1. Xin quyền đọc file nguồn
+
+Nhờ chủ thư mục BI share quyền **Người xem** cho tài khoản sở hữu sheet đích
+(4 file, không cần cả thư mục):
+
+- KAS tower control - vol created (wk)
+- KAS tower control - vol orderdate (wk)
+- KAS tower control - vol gtc (wk)
+- CP OPR ODR
+
+Và share quyền **Người xem** folder FC tháng
+(`https://drive.google.com/drive/folders/1qnBPRfNTYNEoKv3Wu7J7gOmTUxP_JfB6`,
+chủ là quyenpt1@ghn.vn) cho cùng tài khoản đó.
+
+## 2. Dán script
+
+1. Mở sheet **KA control tower dest** bằng tài khoản sở hữu.
+2. Tiện ích mở rộng → Apps Script → tạo 2 file `Code.gs` và `Fc.gs`, dán toàn
+   bộ nội dung 2 file cùng tên trong `scripts/apps-script/`.
+3. Mục **Dịch vụ** (Services) → thêm **Drive API** (cần để chuyển tạm file
+   .xlsx FC sang Google Sheet khi đọc; bản tạm bị xoá ngay sau khi đọc).
+4. Cài đặt dự án → múi giờ **(GMT+07:00) Ho Chi Minh**.
+5. Lưu.
+
+## 3. Chạy thử một lần
+
+Chọn hàm `runDaily` → Chạy → cấp quyền khi Google hỏi. Lần đầu mất 2–4 phút.
+Xong thì sheet đích có 3 tab `agg_*`; tab `agg_meta` ghi `refreshed_at`.
+
+Nếu báo lỗi "Không thấy tab …" hoặc "Thiếu cột …": file nguồn đã đổi tên tab
+hoặc tên cột — sửa `CFG` ở đầu `Code.gs` (và sửa luôn trong repo cho khớp).
+
+Chạy thêm `runFc` một lần để bóc FC ngay (về sau `runDaily` tự gọi, và chỉ bóc
+lại khi folder FC có file mới / sửa / xoá). Xem tab `fc_daily_meta`: không có
+dòng `warning` là đủ.
+
+## Thêm FC tháng mới
+
+Thả file SPE gửi vào đúng folder năm, ví dụ `2026/FC Shopee Bulky 2026` hoặc
+`2027/FC Shopee Express 2027` (tạo folder năm mới theo cùng cách đặt tên). Quy
+ước để script nhận đúng:
+
+- Đường dẫn (tên folder hoặc tên file) có chữ **Bulky** hoặc **Express**.
+- Bulky tách block weight: tên sheet hoặc tên file có **10-15kg** / **15kg+**.
+- Trong file có các dòng **Assigned**, **Pickup**, **Dropoff**, **Total**
+  (hoặc "Hẹn lấy" / "Orderdate") ở 4 cột đầu, hàng ngày nằm trong 20 hàng đầu.
+- Trùng tháng thì bản có nhiều ngày nhất thắng, hoà thì bản sửa sau cùng — gửi
+  bản cập nhật cứ thả vào, không cần xoá bản cũ.
+
+Sáng hôm sau web có số. Muốn có ngay: chạy tay `runFc`.
+
+## 4. Hẹn giờ hằng ngày
+
+Chọn hàm `installTrigger` → Chạy. Script sẽ chạy `runDaily` lúc 8:00 sáng giờ
+Việt Nam mỗi ngày. Chạy lại `installTrigger` không tạo trùng.
+
+Nên đặt sau giờ các file BI cập nhật xong. Tab `script_log` của file BI ngày
+4/12 và 5/12 đang báo `ABORT … Staging chi co -1 dong` cho `vol_created_wk` —
+nhờ team data kiểm tra, vì script gộp chỉ đọc được số mà file BI đã có.
+
+## 5. Web nhận số
+
+Web đọc `agg_*` qua service account sẵn có, cache 1 giờ. Không cần deploy lại.
+
+## Cập nhật bản chụp trong repo (dự phòng)
+
+Khi cần làm mới `lib/snapshot/agg.ts` (ví dụ trước khi deploy lúc script chưa cài):
+
+```bash
+node scripts/gen-snapshot-v2.mjs <thư-mục-dump> <YYYY-MM-DD>
+```
+
+`<thư-mục-dump>` chứa `created.json`, `orderdate.json`, `gtc.json`, `cp_vol.json`,
+`cp_opr.json`, `cp_odr.json` — mỗi file là ma trận ô của tab tương ứng, dòng đầu
+là tiêu đề. Script nạp chính `Code.gs` để gộp, nên bản chụp và bản chạy hằng
+ngày dùng cùng một logic.
