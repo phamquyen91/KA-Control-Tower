@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { canSignIn } from "@/lib/access";
-import { buildCampaignPayload } from "@/lib/campaignViewModel";
+import { buildCampaignV2Payload } from "@/lib/campaignV2";
 
 /**
  * Cổng lấy số liệu tab Campaign Shopee.
@@ -32,7 +32,7 @@ export async function GET() {
     );
   }
 
-  return NextResponse.json(await buildCampaignPayload(), {
+  return NextResponse.json(await buildCampaignV2Payload(), {
     headers: { "Cache-Control": "no-store, private" },
   });
 }

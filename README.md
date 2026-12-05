@@ -282,6 +282,23 @@ chạy 27/30 ngày nhưng FC nói 92,1% sản lượng tháng rơi vào quãng �
 Ô **MTD** cố tình khác: nó so với AOP **trọn tháng** vì câu hỏi ở đó là "đã đi
 được bao nhiêu phần mục tiêu tháng", không phải "có bám kịp nhịp không".
 
+## Số gộp từ thư mục BI (page Kinh doanh và Campaign)
+
+Từ bản dựng theo mock-up v3, hai page đọc thêm số đã gộp từ thư mục BI "KAS
+tower control" qua 3 tab `agg_vol_wk`, `agg_cp`, `agg_meta` trong sheet đích,
+do Apps Script `scripts/apps-script/Code.gs` ghi mỗi sáng. Cài đặt: xem
+[docs/cai-dat-apps-script.md](docs/cai-dat-apps-script.md).
+
+- Từ 05/12/2026 hai page KHÔNG còn đọc dữ liệu team data đổ vào sheet dest
+  (tab `vol`… ngừng cập nhật). Mọi số lấy từ file BI; sheet dest chỉ còn là chỗ
+  chứa các tab Apps Script ghi ra (`agg_*`, `fc_daily`).
+- File BI hiện chỉ có tuần trọn nên số tháng là gần đúng (tuần tính vào tháng
+  chứa thứ Năm; đo T1–T11/2026 lệch −8% đến +13%/tháng). Khi BI tách tuần ở
+  ngày 01 của tháng, `lib/bizV2.ts` tự nhận ra và cộng tháng chính xác.
+- YoY dùng GTTC 2025 trong `lib/gttc2025.ts` vì nguồn tuần chỉ có từ 29/12/2025.
+- Payload: `lib/bizV2.ts`, `lib/campaignV2.ts`; giao diện: `components/BizPageV2.tsx`,
+  `components/CampaignPageV2.tsx`, bộ thành phần chung `components/dash/`.
+
 ## Mục tiêu: FC và AOP
 
 Hai loại mục tiêu khác hẳn nhau về ý nghĩa:

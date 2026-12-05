@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { canViewBiz } from "@/lib/access";
-import { buildBizPayload } from "@/lib/bizViewModel";
+import { buildBizV2Payload } from "@/lib/bizV2";
 
 /**
  * Cổng duy nhất để giao diện lấy số liệu tab Tình hình kinh doanh.
@@ -33,7 +33,7 @@ export async function GET() {
     );
   }
 
-  return NextResponse.json(await buildBizPayload(), {
+  return NextResponse.json(await buildBizV2Payload(), {
     headers: {
       // Dữ liệu theo từng người dùng — không để CDN hay trình duyệt cache lại.
       "Cache-Control": "no-store, private",

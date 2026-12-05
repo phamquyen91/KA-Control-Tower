@@ -5,8 +5,8 @@ import Sidebar from "./Sidebar";
 import Toggle from "./Toggle";
 import Placeholder from "./Placeholder";
 import OpsHealthIframe from "./OpsHealthIframe";
-import BizOverview from "./BizOverview";
-import CampaignOverview from "./CampaignOverview";
+import BizPageV2 from "./BizPageV2";
+import CampaignPageV2 from "./CampaignPageV2";
 import { PLACEHOLDERS } from "@/lib/placeholders";
 import { TAB_TITLES, type DataScope, type TabId } from "@/lib/tabs";
 import styles from "./ControlTower.module.css";
@@ -93,9 +93,9 @@ export default function ControlTower({ userEmail }: { userEmail: string }) {
         </div>
 
         {activeTab === "biz" ? (
-          <BizOverview />
+          <BizPageV2 />
         ) : activeTab === "campaign" ? (
-          <CampaignOverview />
+          <CampaignPageV2 />
         ) : activeTab === "ops" ? (
           <div className={styles.section}>
             <div className={styles.sectionTitle}>

@@ -60,7 +60,7 @@ export interface Datasets {
 const VN_TZ = "Asia/Ho_Chi_Minh";
 
 /** Ngày hôm nay theo giờ Việt Nam, "YYYY-MM-DD". Server Vercel chạy UTC. */
-function todayVn(now = new Date()): string {
+export function todayVn(now = new Date()): string {
   return new Intl.DateTimeFormat("en-CA", {
     timeZone: VN_TZ,
     year: "numeric",
@@ -219,6 +219,32 @@ async function fetchTabs(sa: ServiceAccountKey): Promise<Record<keyof typeof TAB
     ranges.find((r) => tabName(r.range).toLowerCase() === name.toLowerCase())
       ?.values ?? [];
   return { vol: pick(TABS.vol), dd: pick(TABS.dd), opr: pick(TABS.opr) };
+}
+
+/**
+ * Đọc nguyên các tab bất kỳ của sheet đích (dùng cho tab agg_* do Apps Script
+ * ghi). Trả ma trận ô, tab không tồn tại thì trả mảng rỗng chứ không ném lỗi —
+ * chỗ gọi tự quyết định thiếu tab là lỗi hay rơi về bản chụp.
+ */
+export async function fetchDestTabs(names: string[]): Promise<Record<string, SheetRows>> {
+  const sa = readServiceAccount();
+  if (!sa) throw new Error("no service account");
+  const token = await accessToken(sa);
+  const url = new URL(
+    `https://sheets.googleapis.com/v4/spreadsheets/${BIZ_SOURCE_SHEET_ID}/values:batchGet`,
+  );
+  for (const tab of names) url.searchParams.append("ranges", tab);
+  url.searchParams.set("valueRenderOption", "UNFORMATTED_VALUE");
+  url.searchParams.set("dateTimeRenderOption", "FORMATTED_STRING");
+  const res = await fetch(url, { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" });
+  if (!res.ok) throw new Error(`Sheets API ${res.status}: ${await googleError(res)}`);
+  const data = (await res.json()) as BatchGetResponse;
+  const tabName = (range: string) => range.split("!")[0].replace(/^'|'$/g, "").toLowerCase();
+  const out: Record<string, SheetRows> = {};
+  for (const n of names) {
+    out[n] = data.valueRanges?.find((r) => tabName(r.range) === n.toLowerCase())?.values ?? [];
+  }
+  return out;
 }
 
 /**

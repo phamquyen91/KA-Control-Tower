@@ -15,6 +15,7 @@ thư mục rồi chạy lại.
 
 CÁCH NHẬN DIỆN TRONG FILE — các bản phát hành không cùng một khuôn:
   - Hàng ngày  : hàng đầu tiên có trên 5 ô kiểu ngày.
+  - Dòng "Assigned" (số tạo): bóc riêng, so với đơn TẠO (created date).
   - Hàng sản lượng: nhãn là "Total", "Hẹn lấy" hoặc "Orderdate" tuỳ bản; vài
     bản ghi "Total (PU + DO)". Dòng này bằng Pickup + Dropoff — script kiểm
     lại trên TỪNG NGÀY và báo lỗi nếu lệch.
@@ -89,9 +90,10 @@ def read_sheet(ws):
     total = labelled(TOTAL_LABELS)
     pickup = labelled(("pickup",))
     dropoff = labelled(("dropoff",))
+    assigned = labelled(("assigned",))
     if total is None:
         return None
-    return dates, total, pickup, dropoff
+    return dates, total, pickup, dropoff, assigned
 
 
 def collect():
@@ -108,7 +110,7 @@ def collect():
                 got = read_sheet(wb[sheet])
                 if not got:
                     continue
-                dates, total, pickup, dropoff = got
+                dates, total, pickup, dropoff, assigned = got
                 band = band_of(scope, sheet, name)
                 if band is None:
                     print(f"  ⚠ bỏ qua [{name} / {sheet}] — không đoán được block weight")
@@ -116,8 +118,11 @@ def collect():
 
                 # Gom theo tháng: một sheet chỉ nên có một tháng, nhưng không
                 # tin vào điều đó — file tháng 4 từng bắt đầu từ ngày 03.
-                by_month = {}
+                by_month, asg_month = {}, {}
                 for i, d in enumerate(dates):
+                    a = assigned[i] if isinstance(assigned, list) else None
+                    if isinstance(a, (int, float)):
+                        asg_month.setdefault(d.strftime("%Y-%m"), {})[d.isoformat()] = round(a)
                     v = total[i]
                     if not isinstance(v, (int, float)):
                         continue
@@ -141,14 +146,16 @@ def collect():
                         or len(days) > len(cur["days"])
                         or (len(days) == len(cur["days"]) and newer > cur["mtime"])
                     ):
-                        best[key] = {"days": days, "src": name, "mtime": newer}
+                        best[key] = {"days": days, "assigned": asg_month.get(month, {}), "src": name, "mtime": newer}
     return best
 
 
-def render(best):
+def render(best, field="days"):
     daily, monthly = [], []
     for (month, scope, band) in sorted(best, key=lambda k: (k[1], k[2], k[0])):
-        days = best[(month, scope, band)]["days"]
+        days = best[(month, scope, band)][field]
+        if not days:
+            continue
         for date in sorted(days):
             daily.append(f'  ["{date}", "{scope}", "{band}", {days[date]}],')
         monthly.append((month, scope, band, sum(days.values())))
@@ -176,11 +183,14 @@ def main():
         sys.exit("Không tìm thấy file FC nào.")
 
     daily_body, month_body = render(best)
+    asg_daily, asg_month = render(best, "assigned")
 
     path = os.path.abspath(TARGET_FILE)
     src = open(path, encoding="utf-8").read()
     src = splice(src, "const DAILY_FC_RAW: DailyFcTuple[] = [", daily_body)
     src = splice(src, "const FC_RAW: TargetTuple[] = [", month_body)
+    src = splice(src, "const DAILY_FC_ASSIGNED_RAW: DailyFcTuple[] = [", asg_daily)
+    src = splice(src, "const FC_ASSIGNED_RAW: TargetTuple[] = [", asg_month)
     open(path, "w", encoding="utf-8").write(src)
 
     months = sorted({m for m, _, _ in best})
@@ -188,7 +198,10 @@ def main():
     print(f"Phủ {months[0]} → {months[-1]}")
     for (month, scope, band) in sorted(best, key=lambda k: (k[0], k[1], k[2])):
         e = best[(month, scope, band)]
-        print(f"  {month} {scope} {band:7} {len(e['days']):2}d {sum(e['days'].values()):>9,}  ← {e['src']}")
+        print(
+            f"  {month} {scope} {band:7} {len(e['days']):2}d PU+DO {sum(e['days'].values()):>9,}"
+            f"  Assigned {sum(e['assigned'].values()):>9,} ({len(e['assigned'])}d)  ← {e['src']}"
+        )
 
 
 if __name__ == "__main__":
