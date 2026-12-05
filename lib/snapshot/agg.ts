@@ -6,6 +6,8 @@ import "server-only";
 // Dự phòng khi chưa đọc được tab agg_* của sheet đích.
 
 export const AGG_SNAPSHOT_AT = "2026-12-05";
+/** Số trong file BI chốt tới ngày này (file chạy mỗi sáng cho số hôm trước). */
+export const AGG_DATA_THROUGH = "2026-12-04";
 export const AGG_LAST_WEEK = {"created":"2026-11-30","orderdate":"2026-11-30","gtc":"2026-11-30"};
 
 /** [week, clientid, source, dim, value, vol, tan, tan_rdc] */

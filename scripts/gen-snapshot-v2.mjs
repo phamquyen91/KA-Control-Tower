@@ -16,7 +16,9 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import vm from "node:vm";
 
-const [, , dir, date] = process.argv;
+const [, , dir, date, throughArg] = process.argv;
+// Ngày chốt số: mặc định là hôm trước ngày lấy dữ liệu (file BI chạy mỗi sáng cho số T-1).
+const through = throughArg ?? new Date(Date.parse(`${date}T00:00:00Z`) - 864e5).toISOString().slice(0, 10);
 if (!dir || !/^\d{4}-\d{2}-\d{2}$/.test(date ?? "")) {
   console.error("Cách dùng: node scripts/gen-snapshot-v2.mjs <thư mục dump> <YYYY-MM-DD>");
   process.exit(1);
@@ -49,6 +51,8 @@ writeFileSync(
 
 export const AGG_SNAPSHOT_AT = "${date}";
 export const AGG_LAST_WEEK = ${JSON.stringify(last)};
+/** Số trong file BI chốt tới ngày này (file chạy mỗi sáng cho số hôm trước). */
+export const AGG_DATA_THROUGH = "${through}";
 
 /** [week, clientid, source, dim, value, vol, tan, tan_rdc] */
 export const AGG_VOL: [string, string, string, string, string, number, number, number][] = [

@@ -2,7 +2,7 @@ import "server-only";
 
 import { fetchDestTabs } from "./sheetSource";
 import type { SheetRows } from "./sheetParse";
-import { AGG_CP, AGG_LAST_WEEK, AGG_SNAPSHOT_AT, AGG_VOL } from "./snapshot/agg";
+import { AGG_CP, AGG_DATA_THROUGH, AGG_LAST_WEEK, AGG_SNAPSHOT_AT, AGG_VOL } from "./snapshot/agg";
 
 // Số đã gộp từ các file BI (3 file sản lượng tuần + file "CP OPR ODR").
 //
@@ -53,6 +53,8 @@ export interface AggSource {
   kind: "live" | "snapshot";
   /** Ngày đọc (live) hoặc ngày tạo bản chụp. */
   asOf: string;
+  /** Số trong file BI chốt tới ngày này (YYYY-MM-DD). */
+  dataThrough: string;
   /** Tuần mới nhất có số của từng nguồn sản lượng. */
   lastWeek: Partial<Record<VolSource, string>>;
   /** Live lỗi hoặc chưa cài Apps Script nên đang dùng bản chụp. */
@@ -123,7 +125,7 @@ function snapshot(reason: string | null): AggData {
   return {
     vol: parseVol(AGG_VOL, false),
     cp: parseCp(AGG_CP, false),
-    source: { kind: "snapshot", asOf: AGG_SNAPSHOT_AT, lastWeek: AGG_LAST_WEEK, reason },
+    source: { kind: "snapshot", asOf: AGG_SNAPSHOT_AT, dataThrough: AGG_DATA_THROUGH, lastWeek: AGG_LAST_WEEK, reason },
   };
 }
 
@@ -142,6 +144,10 @@ export async function getAggData(): Promise<AggData> {
       source: {
         kind: "live",
         asOf: String(meta.refreshed_at ?? "").slice(0, 10),
+        // Bản gộp cũ chưa có data_through: lùi về hôm trước ngày gộp.
+        dataThrough: meta.data_through
+          ? isoCell(meta.data_through)
+          : new Date(Date.parse(`${String(meta.refreshed_at ?? "").slice(0, 10)}T00:00:00Z`) - 864e5).toISOString().slice(0, 10),
         lastWeek: {
           created: isoCell(meta.last_week_created),
           orderdate: isoCell(meta.last_week_orderdate),

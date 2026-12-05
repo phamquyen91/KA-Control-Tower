@@ -24,7 +24,10 @@ var CFG = {
     gtc: { id: "187mGoV_sfL0d4a-G8Xz6vfNxH-QO6W0C0Z3dZlfFCMM", tab: "vol_gtc_wk", metric: "vol_gtc" },
   },
   cp: { id: "1WI5CrcFrTgDR4FNS8Un9RR-oHEvkdJWCj8OUTc2BFtk", vol: "CP_VOL", opr: "CP_OPR", odr: "CP_ODR" },
-  // Sheet đích mà web đọc bằng service account.
+  // Sheet TRUNG GIAN mà web đọc bằng service account. Từ 05/12/2026 web không
+  // còn đọc dữ liệu team data đổ vào sheet này (tab vol, dd, opr…) — nó chỉ là
+  // chỗ chứa các tab script này ghi ra (agg_*, fc_daily). Đổi sheet khác thì
+  // sửa ở đây và biến BIZ_SOURCE_SHEET_ID phía web, nhớ share cho service account.
   destId: "1dK61YVEnTxhnD8Kc1dIkhVmhVxcablJCJrlUwomjpMg",
   out: { vol: "agg_vol_wk", cp: "agg_cp", meta: "agg_meta" },
   chunkRows: 50000,
@@ -227,12 +230,19 @@ function runDaily() {
   writeTab_(dest, CFG.out.vol, vol);
   writeTab_(dest, CFG.out.cp, cp);
   var last = latestWeeks(acc);
+  // Ngày chốt dữ liệu: file BI chạy mỗi sáng cho số tới HÔM TRƯỚC. Lấy lần cập
+  // nhật CŨ NHẤT trong các file nguồn trừ 1 ngày — file nào chậm thì cả bộ
+  // chỉ coi là chốt tới ngày của file đó.
+  var ids = Object.keys(CFG.sources).map(function (s) { return CFG.sources[s].id; }).concat([CFG.cp.id]);
+  var oldest = ids.map(function (id) { return DriveApp.getFileById(id).getLastUpdated().getTime(); }).reduce(function (a, b) { return Math.min(a, b); });
+  var through = Utilities.formatDate(new Date(oldest - 864e5), "Asia/Ho_Chi_Minh", "yyyy-MM-dd");
   writeTab_(dest, CFG.out.meta, [
     ["key", "value"],
     ["refreshed_at", Utilities.formatDate(new Date(), "Asia/Ho_Chi_Minh", "yyyy-MM-dd HH:mm")],
     ["last_week_created", last.created || ""],
     ["last_week_orderdate", last.orderdate || ""],
     ["last_week_gtc", last.gtc || ""],
+    ["data_through", through],
     ["vol_rows", vol.length - 1],
     ["cp_rows", cp.length - 1],
     ["seconds", Math.round((new Date() - t0) / 1000)],

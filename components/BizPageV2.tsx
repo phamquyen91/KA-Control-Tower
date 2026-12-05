@@ -77,9 +77,16 @@ function Biz({ p }: { p: BizV2Payload }) {
       </div>
       <div className={s.grid3}>
         {CHS.map((k) => (
-          <Overview key={k} ch={k} c={p.ch[k]} cur={cur} dataThrough={p.dataThrough} />
+          <Overview key={k} ch={k} c={p.ch[k]} cur={cur} dataThrough={p.dataThrough} exact={p.monthExact} />
         ))}
       </div>
+      {!p.monthExact && (
+        <div className={s.warnBox}>
+          <b>Số tháng, MTD và % AOP đang là số gần đúng.</b> File BI hiện chỉ có số theo tuần trọn (thứ Hai–Chủ nhật); tuần vắt qua hai tháng được
+          tính cả vào tháng chứa thứ Năm, nên từng tháng có thể lệch vài phần trăm và tháng đang chạy có thể gồm cả những ngày cuối tháng trước. Số
+          theo tuần không bị ảnh hưởng.
+        </div>
+      )}
 
       <div className={s.bar}>
         <div className={s.tabs} role="group" aria-label="Chọn kênh">
@@ -127,10 +134,10 @@ function Group({ id, title, sub, right }: { id: string; title: string; sub?: str
 
 /* ------------------------------ Tổng quan ------------------------------ */
 
-function Overview({ ch, c, cur, dataThrough }: { ch: Channel; c: ChannelBiz; cur: string; dataThrough: string }) {
+function Overview({ ch, c, cur, dataThrough, exact }: { ch: Channel; c: ChannelBiz; cur: string; dataThrough: string; exact: boolean }) {
   const m = c.mtd;
   const prev = addDays(`${cur}-01`, -1).slice(0, 7);
-  const weekly = c.monthBasis === "weekly";
+  const weekly = !exact;
   return (
     <div className={s.card}>
       <div className={s.row}>
@@ -183,7 +190,7 @@ function Overview({ ch, c, cur, dataThrough }: { ch: Channel; c: ChannelBiz; cur
         ) : (
           <>
             <div className={`${s.meter} ${s.meterNa}`} />
-            <span className={s.fine}>Cộng từ tuần 29/12/2025 — gần đúng.</span>
+            <span className={s.fine}>Shopee Reverse chưa có AOP.</span>
           </>
         )}
       </div>
@@ -367,7 +374,7 @@ function TimeBlock({ ch, c, p }: { ch: Channel; c: ChannelBiz; p: BizV2Payload }
         title={isGtc ? "GTTC theo tháng · 13 tháng" : "Đơn tạo theo tháng so FC · 13 tháng"}
         note={
           isGtc
-            ? `Vạch đen = AOP tháng${hasRev ? ", vạch cam đứt = AOP điều chỉnh" : ""}; đường đứt xám = GTTC cùng tháng năm trước. ${mLbl(curM)} đang chạy (cột nhạt): % AOP so trọn tháng nên thấp là đúng bản chất; YoY so theo TB/ngày.${c.monthBasis === "weekly" ? " Reverse: tháng quy từ tuần, gần đúng." : ""}`
+            ? `Vạch đen = AOP tháng${hasRev ? ", vạch cam đứt = AOP điều chỉnh" : ""}; đường đứt xám = GTTC cùng tháng năm trước. ${mLbl(curM)} đang chạy (cột nhạt): % AOP so trọn tháng nên thấp là đúng bản chất; YoY so theo TB/ngày.${p.monthExact ? "" : " Tháng quy từ tuần, gần đúng."}`
             : `Vạch cam = FC Assigned (số tạo) của tháng; tháng đang chạy so FC luỹ kế tới ngày chốt.${hasYoy ? " Đường đứt xám = cùng tháng năm trước." : " Đơn tạo chỉ có từ T1/2026 nên YoY tự hiện từ T1/2027."}`
         }
         legend={
@@ -502,8 +509,8 @@ function GeoBlock({ c, p }: { c: ChannelBiz; p: BizV2Payload }) {
     <>
       <Group id="diaban" title="Sản lượng theo địa bàn" sub="HN = Hà Nội · HCM = HCM mới (gồm Bình Dương, Vũng Tàu) · Tỉnh = còn lại" />
       <div className={s.grid1}>
-        <Card title="Lấy hàng — đơn tạo theo vùng lấy" note="Tháng quy từ tuần (tuần tính vào tháng chứa thứ Năm) — gần đúng ở các tháng giáp ranh." table={() => <ShareTable p={p} grid={c.geoPick} cols={cols} />} />
-        <Card title="Giao hàng — GTTC theo vùng giao" note="Tháng quy từ tuần — gần đúng. Nguồn tuần chỉ có từ 29/12/2025 nên chưa đủ 13 tháng." table={() => <ShareTable p={p} grid={c.geoDeli} cols={cols} />} />
+        <Card title="Lấy hàng — đơn tạo theo vùng lấy" note={p.monthExact ? undefined : "Tháng quy từ tuần (tuần tính vào tháng chứa thứ Năm) — gần đúng."} table={() => <ShareTable p={p} grid={c.geoPick} cols={cols} />} />
+        <Card title="Giao hàng — GTTC theo vùng giao" note={`${p.monthExact ? "" : "Tháng quy từ tuần — gần đúng. "}Nguồn BI chỉ có từ 29/12/2025 nên chưa đủ 13 tháng.`} table={() => <ShareTable p={p} grid={c.geoDeli} cols={cols} />} />
       </div>
     </>
   );
@@ -563,7 +570,7 @@ function WeightBlock({ ch, c, p }: { ch: Channel; c: ChannelBiz; p: BizV2Payload
         />
         <Card
           title="Tấn và kg/đơn theo nhóm"
-          note="Từ file GTTC theo tuần (weight_tan), tháng quy từ tuần — gần đúng."
+          note={`Từ file GTTC (weight_tan)${p.monthExact ? "." : ", tháng quy từ tuần — gần đúng."}`}
           table={() => (
             <Table
               groups={[{ label: "", span: 1 }, ...W.bands.map((x) => ({ label: x, span: 3 }))]}
@@ -627,7 +634,7 @@ function TeamBlock({ c, p }: { c: ChannelBiz; p: BizV2Payload }) {
       <div className={s.grid1}>
         <Card
           title={`Đội lấy hàng · ${area === "ALL" ? "Toàn quốc" : area}`}
-          note="Tháng quy từ tuần — gần đúng."
+          note={p.monthExact ? undefined : "Tháng quy từ tuần — gần đúng."}
           controls={
             <Seg
               label="Khu vực"
@@ -652,22 +659,22 @@ function TeamBlock({ c, p }: { c: ChannelBiz; p: BizV2Payload }) {
 
 function Foot({ p }: { p: BizV2Payload }) {
   const a = p.aggSource;
-  const ms = p.monthlySource;
   return (
     <div className={s.foot}>
       <b>Nguồn số</b>
       <ul>
         <li>
-          Số theo tháng so AOP (Bulky, Express): sheet KA control tower dest, tab <code>vol</code> —{" "}
-          {ms.kind === "live" ? "đọc trực tiếp" : `bản chụp ngày ${ms.snapshotAt}`}, chốt tới {ms.dataThrough}.{" "}
+          Toàn bộ sản lượng (Created, Order date, GTTC; vùng, đội, lane, khối lượng, tấn): 3 file BI trong folder KAS tower control —{" "}
+          {a.kind === "live" ? `gộp tự động, đọc lúc ${a.asOf}` : `bản chụp ngày ${a.asOf}`}; số chốt tới {dLbl(a.dataThrough)}.{" "}
           <a href={p.sourceUrl} target="_blank" rel="noopener noreferrer">
-            Mở sheet ↗
+            Mở folder ↗
           </a>
+          {a.reason && <> Chưa đọc được bản gộp trực tiếp: {a.reason}.</>}
         </li>
         <li>
-          Số theo tuần (Created, Order date, GTTC; vùng, đội, tấn, toàn bộ Reverse): 3 file BI trong thư mục KAS tower control —{" "}
-          {a.kind === "live" ? `gộp tự động, đọc lúc ${a.asOf}` : `bản chụp ngày ${a.asOf}`}; tuần mới nhất {a.lastWeek.gtc ? dLbl(a.lastWeek.gtc) : "—"}.
-          {a.reason && <> Chưa đọc được bản gộp trực tiếp: {a.reason}.</>}
+          {p.monthExact
+            ? "Số tháng cộng chính xác theo ranh giới tháng (file BI đã tách tuần ở ngày 01)."
+            : "Số tháng đang QUY TỪ TUẦN: file BI chỉ có tuần trọn, tuần vắt qua hai tháng được tính vào tháng chứa thứ Năm. Khi BI tách tuần ở ngày 01 của tháng, số tháng tự chính xác."}
         </li>
         <li>
           YoY = so cùng kỳ năm trước, tự tính khi nguồn có số năm trước. GTTC theo tháng của 2025 lấy từ file GTTC 2024-2026; đơn tạo, order date và

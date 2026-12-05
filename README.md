@@ -289,9 +289,12 @@ tower control" qua 3 tab `agg_vol_wk`, `agg_cp`, `agg_meta` trong sheet đích,
 do Apps Script `scripts/apps-script/Code.gs` ghi mỗi sáng. Cài đặt: xem
 [docs/cai-dat-apps-script.md](docs/cai-dat-apps-script.md).
 
-- Số so AOP theo tháng (Bulky, Express) vẫn lấy tab `vol` — cắt đúng ranh giới
-  tháng. Số theo tuần, vùng, đội lấy, tấn và toàn bộ Shopee Reverse lấy từ
-  nguồn tuần; tháng quy từ tuần (tuần tính vào tháng chứa thứ Năm) là gần đúng.
+- Từ 05/12/2026 hai page KHÔNG còn đọc dữ liệu team data đổ vào sheet dest
+  (tab `vol`… ngừng cập nhật). Mọi số lấy từ file BI; sheet dest chỉ còn là chỗ
+  chứa các tab Apps Script ghi ra (`agg_*`, `fc_daily`).
+- File BI hiện chỉ có tuần trọn nên số tháng là gần đúng (tuần tính vào tháng
+  chứa thứ Năm; đo T1–T11/2026 lệch −8% đến +13%/tháng). Khi BI tách tuần ở
+  ngày 01 của tháng, `lib/bizV2.ts` tự nhận ra và cộng tháng chính xác.
 - YoY dùng GTTC 2025 trong `lib/gttc2025.ts` vì nguồn tuần chỉ có từ 29/12/2025.
 - Payload: `lib/bizV2.ts`, `lib/campaignV2.ts`; giao diện: `components/BizPageV2.tsx`,
   `components/CampaignPageV2.tsx`, bộ thành phần chung `components/dash/`.

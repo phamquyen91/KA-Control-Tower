@@ -2,7 +2,6 @@ import "server-only";
 
 import { unstable_cache } from "next/cache";
 import { getAggData, type AggSource, type CpAgg } from "./aggData";
-import { getBizDataset } from "./bizData";
 import { SETTLE_DAYS } from "./campaignData";
 import { campaignDate } from "./sheetParse";
 import { getFcData, type FcSet, type FcSource } from "./fcData";
@@ -110,8 +109,9 @@ function buildCh(ch: DataScope, cp: CpAgg[], periods: string[], d0: string[], fc
 }
 
 async function build(): Promise<CampaignV2Payload> {
-  const [agg, ds, fc] = await Promise.all([getAggData(), getBizDataset(), getFcData()]);
-  const dataThrough = ds.source.dataThrough;
+  const [agg, fc] = await Promise.all([getAggData(), getFcData()]);
+  // Ngày chốt lấy từ file BI (không còn đọc sheet dest).
+  const dataThrough = agg.source.dataThrough;
   const year = Number(dataThrough.slice(0, 4));
   const labels = [...new Set(agg.cp.map((r) => r.period))];
   // Nhãn có thể kèm năm ("CP 11.11/2027") khi file BI có cột year; không có
@@ -137,4 +137,4 @@ async function build(): Promise<CampaignV2Payload> {
   };
 }
 
-export const buildCampaignV2Payload = unstable_cache(build, ["campaign-v2.2"], { revalidate: 3600, tags: ["sheet"] });
+export const buildCampaignV2Payload = unstable_cache(build, ["campaign-v2.3"], { revalidate: 3600, tags: ["sheet"] });
