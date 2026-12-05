@@ -159,7 +159,7 @@ function Overview({ ch, c, cur, dataThrough, exact }: { ch: Channel; c: ChannelB
       ) : (
         <>
           <div className={`${s.meter} ${s.meterNa}`} />
-          <span className={s.fine}>Shopee Reverse chưa có AOP.</span>
+          <span className={s.fine}>{CH_LABEL[ch]} chưa có AOP tháng {mLbl(cur)}.</span>
         </>
       )}
       <div className={s.rowWrap}>
@@ -190,7 +190,7 @@ function Overview({ ch, c, cur, dataThrough, exact }: { ch: Channel; c: ChannelB
         ) : (
           <>
             <div className={`${s.meter} ${s.meterNa}`} />
-            <span className={s.fine}>Shopee Reverse chưa có AOP.</span>
+            <span className={s.fine}>{CH_LABEL[ch]} chưa có AOP năm {cur.slice(0, 4)}.</span>
           </>
         )}
       </div>
@@ -688,6 +688,13 @@ function Foot({ p }: { p: BizV2Payload }) {
           {p.fcSource.lastDate && p.fcSource.lastDate < p.dataThrough && <b> Chưa có file FC cho các ngày sau đó — các ô so FC để trống.</b>}
           {p.fcSource.reason && <> Chưa đọc được tab fc_daily: {p.fcSource.reason}.</>}
           {p.fcSource.warnings.length > 0 && <> Cảnh báo khi bóc: {p.fcSource.warnings.join("; ")}.</>}
+        </li>
+        <li>
+          AOP: folder AOP trên Drive —{" "}
+          {p.aopSource.kind === "live" ? `bóc tự động, lần gần nhất ${p.aopSource.asOf}` : "đang dùng AOP lưu trong repo"}; có AOP năm{" "}
+          {p.aopSource.years.join(", ") || "—"}. % AOP so GTTC; đường AOP điều chỉnh chỉ để tham khảo, mọi ô % vẫn theo AOP chính.
+          {p.aopSource.reason && <> Chưa đọc được tab aop_monthly: {p.aopSource.reason}.</>}
+          {p.aopSource.warnings.length > 0 && <> Cảnh báo khi bóc: {p.aopSource.warnings.join("; ")}.</>}
         </li>
       </ul>
     </div>

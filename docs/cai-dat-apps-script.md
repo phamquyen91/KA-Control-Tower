@@ -13,6 +13,8 @@ sở hữu sheet đích **KA control tower dest**, ghi kết quả vào 3 tab:
 | `agg_meta` | giờ chạy, tuần mới nhất của từng nguồn, số dòng |
 | `fc_daily` | FC theo ngày × kênh × block weight × loại (`assigned` = số tạo, `orderdate` = Pickup + Dropoff), bóc từ folder FC tháng |
 | `fc_daily_meta` | giờ bóc FC, số file, cảnh báo (file không đoán được kênh/block, Total ≠ Pickup + Dropoff…) |
+| `aop_monthly` | AOP theo tháng × kênh (SPB / SPE / SPR) × block weight × loại (`aop` = AOP chính, `revised` = bản hiệu chỉnh), bóc từ folder AOP |
+| `aop_monthly_meta` | giờ bóc AOP, số file, cảnh báo (sheet không xác định được năm…) |
 
 Chưa có 3 tab này thì web tự dùng bản chụp trong repo (`lib/snapshot/agg.ts`)
 và ghi rõ "bản chụp ngày …" ở chân trang.
@@ -31,13 +33,15 @@ Nhờ chủ thư mục BI share quyền **Người xem** cho tài khoản sở h
 
 Và share quyền **Người xem** folder FC tháng
 (`https://drive.google.com/drive/folders/1qnBPRfNTYNEoKv3Wu7J7gOmTUxP_JfB6`,
-chủ là quyenpt1@ghn.vn) cho cùng tài khoản đó.
+chủ là quyenpt1@ghn.vn) và folder AOP
+(`https://drive.google.com/drive/folders/1XWhSuOdOqk7BNaWzlR5fveWpelPmrKsN`)
+cho cùng tài khoản đó.
 
 ## 2. Dán script
 
 1. Mở sheet **KA control tower dest** bằng tài khoản sở hữu.
-2. Tiện ích mở rộng → Apps Script → tạo 2 file `Code.gs` và `Fc.gs`, dán toàn
-   bộ nội dung 2 file cùng tên trong `scripts/apps-script/`.
+2. Tiện ích mở rộng → Apps Script → tạo 3 file `Code.gs`, `Fc.gs` và `Aop.gs`,
+   dán toàn bộ nội dung 3 file cùng tên trong `scripts/apps-script/`.
 3. Mục **Dịch vụ** (Services) → thêm **Drive API** (cần để chuyển tạm file
    .xlsx FC sang Google Sheet khi đọc; bản tạm bị xoá ngay sau khi đọc).
 4. Cài đặt dự án → múi giờ **(GMT+07:00) Ho Chi Minh**.
@@ -55,6 +59,8 @@ Chạy thêm `runFc` một lần để bóc FC ngay (về sau `runDaily` tự g�
 lại khi folder FC có file mới / sửa / xoá). Xem tab `fc_daily_meta`: không có
 dòng `warning` là đủ.
 
+Tương tự, chạy `runAop` một lần để bóc AOP ngay rồi xem tab `aop_monthly_meta`.
+
 ## Thêm FC tháng mới
 
 Thả file SPE gửi vào đúng folder năm, ví dụ `2026/FC Shopee Bulky 2026` hoặc
@@ -69,6 +75,25 @@ Thả file SPE gửi vào đúng folder năm, ví dụ `2026/FC Shopee Bulky 202
   bản cập nhật cứ thả vào, không cần xoá bản cũ.
 
 Sáng hôm sau web có số. Muốn có ngay: chạy tay `runFc`.
+
+## Thêm AOP mới
+
+Thả Google Sheet (hoặc xlsx) AOP vào folder AOP. Quy ước để script nhận đúng:
+
+- **Năm nằm trong tên file** (ví dụ `KA AOP 2028`, `SPE AOP 2026 H2 Revised - FIN`).
+  Script cũng đọc năm từ tiêu đề tháng dạng `Jan-27` hoặc tên sheet, nhưng đặt ở
+  tên file là chắc nhất; không ra năm thì sheet bị bỏ và ghi cảnh báo.
+- Tên file có chữ **Revis** → bản hiệu chỉnh (chỉ vẽ đường phụ trên chart);
+  còn lại là AOP chính (mọi ô % AOP, MTD, YTD).
+- File nhiều sheet (Base / Best / Max…): sheet nào tên có chữ **Official** thì
+  chỉ đọc sheet đó.
+- Bảng có hàng tiêu đề tháng `Jan … Dec` (hoặc `Jan-27 …`) và khối **Volume**
+  (đơn). Trong khối: nhóm ECOM / FREIGHT (hoặc Ecom / Bulky); SPE = dòng
+  **Standard** của Shopee (không có thì dòng SHOPEE), SPR = dòng **Revert (SPR)**,
+  SPB = hai dòng **10kg-15kg** và **15kg+** / **15kg++** của Shopee Bulky.
+- Trùng tháng × kênh thì file sửa sau cùng thắng.
+
+Muốn có ngay: chạy tay `runAop`.
 
 ## 4. Hẹn giờ hằng ngày
 

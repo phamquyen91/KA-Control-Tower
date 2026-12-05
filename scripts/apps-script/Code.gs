@@ -215,6 +215,7 @@ function runDaily() {
   // FC tháng (Fc.gs): chỉ bóc lại khi folder FC có thay đổi. Lỗi FC không
   // được chặn phần sản lượng — web vẫn còn FC cũ trong tab hoặc trong repo.
   try { runFc(false); } catch (e) { console.error("runFc lỗi: " + e.message); }
+  try { runAop(false); } catch (e) { console.error("runAop lỗi: " + e.message); }
   var raw = {};
   Object.keys(CFG.sources).forEach(function (s) { raw[s] = readTab_(CFG.sources[s].id, CFG.sources[s].tab); });
   var regionMap = regionMapFrom(raw.gtc);

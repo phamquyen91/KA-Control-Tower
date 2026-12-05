@@ -152,8 +152,8 @@ function fcBuildTable(parts) {
 /* Phần chạy trong Apps Script (cần bật dịch vụ nâng cao "Drive API")       */
 /* ======================================================================= */
 
-/** Mọi file trong folder FC (đệ quy), kèm đường dẫn để đoán kênh. */
-function listFcFiles_() {
+/** Mọi file Sheet/xlsx trong một folder (đệ quy), kèm đường dẫn. Dùng chung cho FC và AOP. */
+function listFolderFiles_(rootId) {
   var out = [];
   (function walk(folder, path) {
     var files = folder.getFiles();
@@ -166,7 +166,7 @@ function listFcFiles_() {
     }
     var subs = folder.getFolders();
     while (subs.hasNext()) { var s = subs.next(); walk(s, path + "/" + s.getName()); }
-  })(DriveApp.getFolderById(CFG_FC.rootId), "");
+  })(DriveApp.getFolderById(rootId), "");
   return out;
 }
 
@@ -183,7 +183,7 @@ function openAsSheet_(file) {
  */
 function runFc(force) {
   var props = PropertiesService.getScriptProperties();
-  var files = listFcFiles_();
+  var files = listFolderFiles_(CFG_FC.rootId);
   var stamp = files.map(function (f) { return f.path + "@" + f.mtime; }).sort().join("|");
   var dest = SpreadsheetApp.openById(CFG.destId);
   if (!force && props.getProperty("fc_stamp") === stamp && dest.getSheetByName(CFG_FC.out)) return "unchanged";

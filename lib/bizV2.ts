@@ -3,7 +3,8 @@ import "server-only";
 import { unstable_cache } from "next/cache";
 import { getAggData, type AggSource, type Channel, type VolAgg } from "./aggData";
 import { LANE_ORDER, WEIGHT_ORDER } from "./labels";
-import { aopFor, aopRevisedFor, type FcKind } from "./targetData";
+import type { FcKind } from "./targetData";
+import { getAopData, type AopSet, type AopSource } from "./aopData";
 import { getFcData, type FcSet, type FcSource } from "./fcData";
 import { GTTC_2025 } from "./gttc2025";
 
@@ -91,6 +92,7 @@ export interface BizV2Payload {
   monthExact: boolean;
   aggSource: AggSource;
   fcSource: FcSource;
+  aopSource: AopSource;
   sourceUrl: string;
   ch: Record<Channel, ChannelBiz>;
 }
@@ -150,6 +152,7 @@ function buildChannel(
   dataThrough: string,
   rules: ReturnType<typeof bucketRules>,
   fc: FcSet,
+  aop: AopSet,
 ): ChannelBiz {
   const mine = vol.filter((r) => r.ch === ch);
   const pick = (source: VolAgg["source"], dim: string) => mine.filter((r) => r.source === source && r.dim === dim);
@@ -248,19 +251,17 @@ function buildChannel(
   const elapsed = Math.min(Number(dataThrough.slice(8, 10)), daysInMonth(curMonth));
   const pace = fcAll && fcPart ? fcPart / fcAll : elapsed / daysInMonth(curMonth);
 
-  const aopOf = (mo: string) => (scope ? (aopFor(scope, mo) ?? null) : null);
+  const aopOf = (mo: string) => aop.get(ch, mo, "aop") ?? null;
   const aopNow = aopOf(curMonth);
   const ytdMonths = months.map((mo, k) => ({ mo, k })).filter(({ mo }) => mo.startsWith(year));
   const ytdGtc = ytdMonths.reduce((a, { k }) => a + mGtc[k], 0);
-  const ytdTarget = scope
-    ? ytdMonths.reduce((a, { mo }) => a + (mo === curMonth ? (aopOf(mo) ?? 0) * pace : (aopOf(mo) ?? 0)), 0)
-    : 0;
+  const ytdTarget = ytdMonths.reduce((a, { mo }) => a + (mo === curMonth ? (aopOf(mo) ?? 0) * pace : (aopOf(mo) ?? 0)), 0);
 
   return {
     mCreated,
     mGtc,
     aop: all12.map(aopOf),
-    aopRevised: all12.map((mo) => (scope ? (aopRevisedFor(scope, mo) ?? null) : null)),
+    aopRevised: all12.map((mo) => aop.get(ch, mo, "revised") ?? null),
     fc: months.map((mo) => (scope ? (fc.month(scope, mo, "assigned", mo === curMonth ? { through: dataThrough } : {}) ?? null) : null)),
     gHist,
     cHist: hist(mCreated),
@@ -288,7 +289,7 @@ function buildChannel(
           ? WEIGHT_ORDER.map((b) => (b === "<15kg" ? "10–15kg" : "15kg++"))
           : WEIGHT_ORDER.map((b) => (b === "<15kg" ? "<15kg" : "≥15kg")),
       gtc: bandGtc,
-      aop: months.map((mo) => WEIGHT_ORDER.map((b) => (scope ? (aopFor(scope, mo, b) ?? null) : null))),
+      aop: months.map((mo) => WEIGHT_ORDER.map((b) => aop.get(ch, mo, "aop", b) ?? null)),
       tan: bandTan,
       gtcWk: bandGtc,
     },
@@ -298,7 +299,7 @@ function buildChannel(
 }
 
 async function build(): Promise<BizV2Payload> {
-  const [agg, fc] = await Promise.all([getAggData(), getFcData()]);
+  const [agg, fc, aop] = await Promise.all([getAggData(), getFcData(), getAopData()]);
   const dataThrough = agg.source.dataThrough;
   const rules = bucketRules([...new Set(agg.vol.map((r) => r.week))]);
   const months = [...new Set(agg.vol.map((r) => rules.monthOf(r.week)))]
@@ -308,7 +309,7 @@ async function build(): Promise<BizV2Payload> {
   // Tuần đủ 7 ngày: chủ nhật của tuần không quá ngày chốt.
   const full = weeks.filter((w) => addDays(w, 6) <= dataThrough);
   const ch = {} as Record<Channel, ChannelBiz>;
-  for (const c of ["SPB", "SPE", "SPR"] as Channel[]) ch[c] = buildChannel(c, agg.vol, months, weeks, dataThrough, rules, fc);
+  for (const c of ["SPB", "SPE", "SPR"] as Channel[]) ch[c] = buildChannel(c, agg.vol, months, weeks, dataThrough, rules, fc, aop);
   return {
     months,
     weeks,
@@ -317,10 +318,11 @@ async function build(): Promise<BizV2Payload> {
     monthExact: rules.exact,
     aggSource: agg.source,
     fcSource: fc.source,
+    aopSource: aop.source,
     sourceUrl: BI_FOLDER_URL,
     ch,
   };
 }
 
 /** Payload đã gộp sẵn, cache 1 giờ: dựng lại từ ~35 nghìn dòng mỗi request thì phí. */
-export const buildBizV2Payload = unstable_cache(build, ["biz-v2.4"], { revalidate: 3600, tags: ["sheet"] });
+export const buildBizV2Payload = unstable_cache(build, ["biz-v2.5"], { revalidate: 3600, tags: ["sheet"] });

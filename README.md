@@ -306,8 +306,8 @@ Hai loại mục tiêu khác hẳn nhau về ý nghĩa:
 | | Nguồn | Đối chiếu với |
 | --- | --- | --- |
 | **FC** | File forecast SPE gửi hằng tháng | Sản lượng **Created** |
-| **AOP** | Kế hoạch năm, nhập tay trong `lib/targetData.ts` | **GTTC** |
-| **AOP revised** | Bản FIN hiệu chỉnh giữa năm, chỉ T7–T12 | **GTTC**, chỉ vẽ một đường |
+| **AOP** | Folder AOP trên Drive (`Aop.gs` → tab `aop_monthly`, web `lib/aopData.ts`); repo chỉ là dự phòng | **GTTC** |
+| **AOP revised** | Bản FIN hiệu chỉnh giữa năm (file tên có "Revis"), cùng folder | **GTTC**, chỉ vẽ một đường |
 
 ### AOP revised chỉ là một đường trên chart
 

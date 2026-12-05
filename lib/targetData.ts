@@ -40,7 +40,7 @@ export interface TargetRow {
   value: number;
 }
 
-type TargetTuple = [string, DataScope, WeightBand | "total", number];
+export type TargetTuple = [string, DataScope, WeightBand | "total", number];
 
 const FC_RAW: TargetTuple[] = [
   ["2026-01", "SPB", "<15kg", 606155],
@@ -78,7 +78,12 @@ const FC_RAW: TargetTuple[] = [
   ["2026-11", "SPE", "total", 8259340],
 ];
 
-const AOP_RAW: TargetTuple[] = [
+// AOP: NGUỒN CHÍNH là folder AOP trên Drive (1XWhSuOdOqk7BNaWzlR5fveWpelPmrKsN),
+// Apps Script scripts/apps-script/Aop.gs bóc vào tab `aop_monthly`, web đọc qua
+// lib/aopData.ts. Hai bảng AOP dưới đây chỉ là BẢN DỰ PHÒNG khi tab chưa có —
+// chép từ "KA AOP 2026" (sheet AOP 2026) và "SPE AOP H2 Revised - FIN", đã đối
+// chiếu khớp từng tháng ngày 05/12/2026.
+export const AOP_RAW: TargetTuple[] = [
   ["2026-01", "SPB", "<15kg", 776810],
   ["2026-02", "SPB", "<15kg", 388405],
   ["2026-03", "SPB", "<15kg", 660288],
@@ -131,7 +136,7 @@ const AOP_RAW: TargetTuple[] = [
 // Created x 95%", nên không chắc tuyệt đối số này là Created hay GTTC. Đã
 // chốt dùng như GTTC để đặt cạnh AOP đầu năm. Nếu sau này FIN xác nhận là
 // Created thì phải chuyển đường này sang chart Created, không phải nhân 95%.
-const AOP_REVISED_RAW: TargetTuple[] = [
+export const AOP_REVISED_RAW: TargetTuple[] = [
   ["2026-07", "SPB", "<15kg", 875283],
   ["2026-08", "SPB", "<15kg", 927292],
   ["2026-09", "SPB", "<15kg", 1107995],
