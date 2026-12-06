@@ -23,6 +23,13 @@ const DEFAULT_BIZ_EMAILS = [
   "vinhlt@ghn.vn",
   "thanhnh@ghn.vn",
   "quyenpt1@ghn.vn",
+  // Bổ sung 06/12/2026
+  "thinhlnd@ghn.vn",
+  "vidn@ghn.vn",
+  "truongnk@ghn.vn",
+  "kieunt@ghn.vn",
+  "laplg@ghn.vn",
+  "quynhptn@ghn.vn",
 ];
 
 function parseEnvList(raw: string | undefined) {
