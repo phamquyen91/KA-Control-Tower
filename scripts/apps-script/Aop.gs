@@ -26,7 +26,8 @@
  *    "10kg-15kg" (<15kg) và "15kg+" / "15kg++" (>=15kg) của Shopee Bulky.
  *  - Trùng tháng × kênh × block × loại: lấy file sửa SAU CÙNG.
  *
- * KẾT QUẢ: tab `aop_monthly` [month, scope, band, kind, value, source] + `aop_monthly_meta`.
+ * KẾT QUẢ: sheet "… – AOP" (CFG.out.aop), tab `aop_monthly`
+ * [month, scope, band, kind, value, source] + `aop_monthly_meta`.
  * Phần "hàm bóc" là JavaScript thuần để Node kiểm được.
  */
 
@@ -177,7 +178,7 @@ function runAop(force) {
   var props = PropertiesService.getScriptProperties();
   var files = listFolderFiles_(CFG_AOP.rootId);
   var stamp = files.map(function (f) { return f.path + "@" + f.mtime; }).sort().join("|");
-  var dest = SpreadsheetApp.openById(CFG.destId);
+  var dest = SpreadsheetApp.openById(CFG.out.aop);
   if (!force && props.getProperty("aop_stamp") === stamp && dest.getSheetByName(CFG_AOP.out)) return "unchanged";
 
   var parts = [], warnings = [];

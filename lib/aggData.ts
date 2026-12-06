@@ -1,14 +1,16 @@
 import "server-only";
 
-import { fetchDestTabs } from "./sheetSource";
+import { fetchSheetTabs } from "./sheetSource";
+import { TOWER_SHEETS } from "./towerSheets";
 import type { SheetRows } from "./sheetParse";
 import { AGG_CP, AGG_DATA_THROUGH, AGG_LAST_WEEK, AGG_SNAPSHOT_AT, AGG_VOL } from "./snapshot/agg";
 
 // Số đã gộp từ các file BI (3 file sản lượng tuần + file "CP OPR ODR").
 //
-// Apps Script (scripts/apps-script/Code.gs) gộp mỗi sáng và ghi vào 3 tab của
-// sheet đích: agg_vol_wk, agg_cp, agg_meta. Web đọc 3 tab đó. Chưa có tab (chưa
-// cài script) hoặc đọc lỗi thì rơi về bản chụp lib/snapshot/agg.ts — bản chụp
+// Apps Script (scripts/apps-script/Code.gs) gộp mỗi sáng, mỗi nguồn ghi vào
+// sheet Tower riêng (lib/towerSheets.ts): 3 sheet vol có tab agg_vol_wk, sheet
+// CP có tab agg_cp, mỗi sheet thêm tab agg_meta. Web đọc 4 sheet song song.
+// Thiếu tab hoặc đọc lỗi thì rơi về bản chụp lib/snapshot/agg.ts — bản chụp
 // được gộp bằng CHÍNH file Code.gs nên hai đường không lệch nhau.
 
 export type Channel = "SPB" | "SPE" | "SPR";
@@ -129,29 +131,41 @@ function snapshot(reason: string | null): AggData {
   };
 }
 
+type Meta = Record<string, string | number | undefined>;
+
+async function readTower(source: keyof typeof TOWER_SHEETS, tab: string): Promise<{ rows: SheetRows; meta: Meta }> {
+  const t = await fetchSheetTabs(TOWER_SHEETS[source], [tab, "agg_meta"]);
+  if (t[tab].length < 2) throw new Error(`Sheet Tower – ${source} chưa có tab ${tab} (Apps Script gộp số chưa chạy)`);
+  return { rows: t[tab], meta: Object.fromEntries(t.agg_meta.slice(1).map((r) => [String(r[0]), r[1] as string | number])) };
+}
+
 /** Bộ số gộp cho một lần dựng payload. Payload được cache ở tầng trên. */
 export async function getAggData(): Promise<AggData> {
   if (!process.env.GOOGLE_SA_KEY) return snapshot(null);
   try {
-    const tabs = await fetchDestTabs(["agg_vol_wk", "agg_cp", "agg_meta"]);
-    if (tabs.agg_vol_wk.length < 2 || tabs.agg_cp.length < 2) {
-      throw new Error("Sheet đích chưa có tab agg_vol_wk / agg_cp (Apps Script gộp số chưa chạy)");
-    }
-    const meta = Object.fromEntries(tabs.agg_meta.slice(1).map((r) => [String(r[0]), r[1]]));
+    const [created, orderdate, gtc, cp] = await Promise.all([
+      readTower("created", "agg_vol_wk"),
+      readTower("orderdate", "agg_vol_wk"),
+      readTower("gtc", "agg_vol_wk"),
+      readTower("cp", "agg_cp"),
+    ]);
+    const metas = [created, orderdate, gtc, cp].map((x) => x.meta);
+    const earliest = (key: string) =>
+      metas.map((m) => String(m[key] ?? "").slice(0, 10)).filter(Boolean).sort()[0] ?? "";
+    // Cả bộ chỉ chốt tới ngày của nguồn CHẬM nhất, và tính là đọc lúc nguồn cũ nhất được gộp.
+    const asOf = earliest("refreshed_at");
+    const through = metas.map((m) => (m.data_through ? isoCell(m.data_through) : "")).filter(Boolean).sort()[0];
     return {
-      vol: parseVol(tabs.agg_vol_wk, true),
-      cp: parseCp(tabs.agg_cp, true),
+      vol: [created, orderdate, gtc].flatMap((x) => parseVol(x.rows, true)),
+      cp: parseCp(cp.rows, true),
       source: {
         kind: "live",
-        asOf: String(meta.refreshed_at ?? "").slice(0, 10),
-        // Bản gộp cũ chưa có data_through: lùi về hôm trước ngày gộp.
-        dataThrough: meta.data_through
-          ? isoCell(meta.data_through)
-          : new Date(Date.parse(`${String(meta.refreshed_at ?? "").slice(0, 10)}T00:00:00Z`) - 864e5).toISOString().slice(0, 10),
+        asOf,
+        dataThrough: through ?? new Date(Date.parse(`${asOf}T00:00:00Z`) - 864e5).toISOString().slice(0, 10),
         lastWeek: {
-          created: isoCell(meta.last_week_created),
-          orderdate: isoCell(meta.last_week_orderdate),
-          gtc: isoCell(meta.last_week_gtc),
+          created: isoCell(created.meta.last_week),
+          orderdate: isoCell(orderdate.meta.last_week),
+          gtc: isoCell(gtc.meta.last_week),
         },
         reason: null,
       },

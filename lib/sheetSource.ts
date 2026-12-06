@@ -226,12 +226,12 @@ async function fetchTabs(sa: ServiceAccountKey): Promise<Record<keyof typeof TAB
  * ghi). Trả ma trận ô, tab không tồn tại thì trả mảng rỗng chứ không ném lỗi —
  * chỗ gọi tự quyết định thiếu tab là lỗi hay rơi về bản chụp.
  */
-export async function fetchDestTabs(names: string[]): Promise<Record<string, SheetRows>> {
+export async function fetchSheetTabs(sheetId: string, names: string[]): Promise<Record<string, SheetRows>> {
   const sa = readServiceAccount();
   if (!sa) throw new Error("no service account");
   const token = await accessToken(sa);
   const url = new URL(
-    `https://sheets.googleapis.com/v4/spreadsheets/${BIZ_SOURCE_SHEET_ID}/values:batchGet`,
+    `https://sheets.googleapis.com/v4/spreadsheets/${sheetId}/values:batchGet`,
   );
   for (const tab of names) url.searchParams.append("ranges", tab);
   url.searchParams.set("valueRenderOption", "UNFORMATTED_VALUE");
@@ -246,6 +246,9 @@ export async function fetchDestTabs(names: string[]): Promise<Record<string, She
   }
   return out;
 }
+
+/** Như fetchSheetTabs, trên sheet dest cũ (các page còn đọc nó). */
+export const fetchDestTabs = (names: string[]) => fetchSheetTabs(BIZ_SOURCE_SHEET_ID, names);
 
 /**
  * Đọc + bóc sheet, cache trong Data Cache của Next theo giờ.

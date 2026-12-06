@@ -284,14 +284,15 @@ chạy 27/30 ngày nhưng FC nói 92,1% sản lượng tháng rơi vào quãng �
 
 ## Số gộp từ thư mục BI (page Kinh doanh và Campaign)
 
-Từ bản dựng theo mock-up v3, hai page đọc thêm số đã gộp từ thư mục BI "KAS
-tower control" qua 3 tab `agg_vol_wk`, `agg_cp`, `agg_meta` trong sheet đích,
-do Apps Script `scripts/apps-script/Code.gs` ghi mỗi sáng. Cài đặt: xem
+Từ 06/12/2026 hai page đọc **6 sheet Tower** (chủ kasghn2026@gmail.com, folder
+"KA SPE Control Tower V2", ID trong `lib/towerSheets.ts`): mỗi nguồn BI (vol
+created / orderdate / gtc, CP OPR ODR) cùng FC và AOP có một sheet riêng. Apps
+Script `scripts/apps-script/` chạy dưới quyenpt1@ghn.vn mỗi sáng đọc file BI
+gốc, gộp gọn rồi ghi vào đó. Cài đặt: xem
 [docs/cai-dat-apps-script.md](docs/cai-dat-apps-script.md).
 
-- Từ 05/12/2026 hai page KHÔNG còn đọc dữ liệu team data đổ vào sheet dest
-  (tab `vol`… ngừng cập nhật). Mọi số lấy từ file BI; sheet dest chỉ còn là chỗ
-  chứa các tab Apps Script ghi ra (`agg_*`, `fc_daily`).
+- Hai page KHÔNG còn đọc sheet `KA control tower dest` (tab `vol`… ngừng cập
+  nhật từ 05/12/2026). File BI gốc không đổi gì.
 - File BI hiện chỉ có tuần trọn nên số tháng là gần đúng (tuần tính vào tháng
   chứa thứ Năm; đo T1–T11/2026 lệch −8% đến +13%/tháng). Khi BI tách tuần ở
   ngày 01 của tháng, `lib/bizV2.ts` tự nhận ra và cộng tháng chính xác.

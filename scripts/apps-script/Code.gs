@@ -1,10 +1,15 @@
 /**
  * KA Control Tower — gộp dữ liệu nguồn thành bảng nhỏ cho web đọc.
  *
- * CHẠY Ở ĐÂU: Apps Script gắn với sheet đích "KA control tower dest"
- * (Extensions → Apps Script), chạy dưới một tài khoản @ghn.vn có quyền sửa sheet
- * đích và đọc được 4 file BI + folder FC/AOP (hiện là quyenpt1@ghn.vn). Gmail
- * sở hữu sheet đích không dùng được: GHN chặn share file ra Gmail ngoài.
+ * LUỒNG (từ 06/12/2026): mỗi nguồn BI ghi ra MỘT sheet riêng do kasghn2026@gmail.com
+ * sở hữu (folder "KA SPE Control Tower V2"), web đọc 6 sheet đó qua service
+ * account. File BI gốc không đổi gì. Muốn bàn giao nguồn nào thì đổi chủ đúng
+ * sheet đó — không còn sheet dest gom chung.
+ *
+ * CHẠY Ở ĐÂU: project Apps Script "KA Control Tower V2", chạy dưới một tài khoản
+ * @ghn.vn đọc được 4 file BI + folder FC/AOP và có quyền SỬA 6 sheet Tower (hiện
+ * là quyenpt1@ghn.vn). Gmail kasghn không chạy được: GHN chặn share file BI ra
+ * Gmail ngoài.
  *
  * VÌ SAO PHẢI GỘP: mỗi file nguồn ~400 nghìn dòng theo tuần × tỉnh lấy × tỉnh
  * giao × lane × khối lượng × đội. Web chỉ cần tổng theo từng chiều, nên gộp
@@ -25,12 +30,18 @@ var CFG = {
     gtc: { id: "187mGoV_sfL0d4a-G8Xz6vfNxH-QO6W0C0Z3dZlfFCMM", tab: "vol_gtc_wk", metric: "vol_gtc" },
   },
   cp: { id: "1WI5CrcFrTgDR4FNS8Un9RR-oHEvkdJWCj8OUTc2BFtk", vol: "CP_VOL", opr: "CP_OPR", odr: "CP_ODR" },
-  // Sheet TRUNG GIAN mà web đọc bằng service account. Từ 05/12/2026 web không
-  // còn đọc dữ liệu team data đổ vào sheet này (tab vol, dd, opr…) — nó chỉ là
-  // chỗ chứa các tab script này ghi ra (agg_*, fc_daily). Đổi sheet khác thì
-  // sửa ở đây và biến BIZ_SOURCE_SHEET_ID phía web, nhớ share cho service account.
-  destId: "1dK61YVEnTxhnD8Kc1dIkhVmhVxcablJCJrlUwomjpMg",
-  out: { vol: "agg_vol_wk", cp: "agg_cp", meta: "agg_meta" },
+  // 6 sheet đích, mỗi nguồn một sheet (chủ kasghn2026@gmail.com). Đổi sheet thì
+  // sửa ở đây VÀ lib/towerSheets.ts phía web; sheet mới phải share quyền sửa cho
+  // tài khoản chạy script và quyền xem cho service account của web.
+  out: {
+    created: "1Y_zbqTZ5xHSNaIkSOUHUON_Nt5BUQyYHjHw72ZNDdKo",
+    orderdate: "126nx-okiBBpKTWHbyqVJOkle9Z8hHDfvUlnBgKIVOqI",
+    gtc: "1Pto5_gWcLdhEdGeye4KHDtiCsygckk_JwcqDb-1TjEI",
+    cp: "1dTUdBrcO9srX-CB1CE0rqGY1q2BHsBypZC-Txv0n4qQ",
+    fc: "15SfyGVvA8oiO97sJXRYgb2TE7WglEy5MdG1YDk_1l5A",
+    aop: "1MlRUxvO1-WHxI-fRMy_yeIXm5nZwXK1mwxwN3dEkUOc",
+  },
+  tabs: { vol: "agg_vol_wk", cp: "agg_cp", meta: "agg_meta" },
   chunkRows: 50000,
 };
 
@@ -210,45 +221,75 @@ function writeTab_(ss, name, rows) {
   }
 }
 
-/** Chạy hằng ngày bằng trigger (xem docs/cai-dat-apps-script.md). */
-function runDaily() {
+function stamp_(d) { return Utilities.formatDate(d, "Asia/Ho_Chi_Minh", "yyyy-MM-dd HH:mm"); }
+
+/** Ngày chốt của một file BI: file chạy mỗi sáng cho số tới HÔM TRƯỚC. */
+function throughOf_(fileId) {
+  return Utilities.formatDate(new Date(DriveApp.getFileById(fileId).getLastUpdated().getTime() - 864e5), "Asia/Ho_Chi_Minh", "yyyy-MM-dd");
+}
+
+/** Ghi một nguồn sản lượng vào sheet riêng của nó: tab agg_vol_wk + agg_meta. */
+function writeVol_(source, raw, regionMap) {
   var t0 = new Date();
-  // FC tháng (Fc.gs): chỉ bóc lại khi folder FC có thay đổi. Lỗi FC không
-  // được chặn phần sản lượng — web vẫn còn FC cũ trong tab hoặc trong repo.
-  try { runFc(false); } catch (e) { console.error("runFc lỗi: " + e.message); }
-  try { runAop(false); } catch (e) { console.error("runAop lỗi: " + e.message); }
-  var raw = {};
-  Object.keys(CFG.sources).forEach(function (s) { raw[s] = readTab_(CFG.sources[s].id, CFG.sources[s].tab); });
-  var regionMap = regionMapFrom(raw.gtc);
-  var acc = {};
-  Object.keys(raw).forEach(function (s) { aggregateVol(raw[s], s, regionMap, acc); raw[s] = null; });
-  var cp = aggregateCp({
-    vol: readTab_(CFG.cp.id, CFG.cp.vol),
-    opr: readTab_(CFG.cp.id, CFG.cp.opr),
-    odr: readTab_(CFG.cp.id, CFG.cp.odr),
-  }, regionMap);
-  var dest = SpreadsheetApp.openById(CFG.destId);
-  var vol = volRows(acc);
-  writeTab_(dest, CFG.out.vol, vol);
-  writeTab_(dest, CFG.out.cp, cp);
-  var last = latestWeeks(acc);
-  // Ngày chốt dữ liệu: file BI chạy mỗi sáng cho số tới HÔM TRƯỚC. Lấy lần cập
-  // nhật CŨ NHẤT trong các file nguồn trừ 1 ngày — file nào chậm thì cả bộ
-  // chỉ coi là chốt tới ngày của file đó.
-  var ids = Object.keys(CFG.sources).map(function (s) { return CFG.sources[s].id; }).concat([CFG.cp.id]);
-  var oldest = ids.map(function (id) { return DriveApp.getFileById(id).getLastUpdated().getTime(); }).reduce(function (a, b) { return Math.min(a, b); });
-  var through = Utilities.formatDate(new Date(oldest - 864e5), "Asia/Ho_Chi_Minh", "yyyy-MM-dd");
-  writeTab_(dest, CFG.out.meta, [
+  var acc = aggregateVol(raw, source, regionMap, {});
+  var rows = volRows(acc);
+  var ss = SpreadsheetApp.openById(CFG.out[source]);
+  writeTab_(ss, CFG.tabs.vol, rows);
+  writeTab_(ss, CFG.tabs.meta, [
     ["key", "value"],
-    ["refreshed_at", Utilities.formatDate(new Date(), "Asia/Ho_Chi_Minh", "yyyy-MM-dd HH:mm")],
-    ["last_week_created", last.created || ""],
-    ["last_week_orderdate", last.orderdate || ""],
-    ["last_week_gtc", last.gtc || ""],
-    ["data_through", through],
-    ["vol_rows", vol.length - 1],
-    ["cp_rows", cp.length - 1],
+    ["refreshed_at", stamp_(new Date())],
+    ["source_file", CFG.sources[source].id],
+    ["last_week", latestWeeks(acc)[source] || ""],
+    ["data_through", throughOf_(CFG.sources[source].id)],
+    ["rows", rows.length - 1],
     ["seconds", Math.round((new Date() - t0) / 1000)],
   ]);
+}
+
+/**
+ * Chạy hằng ngày bằng trigger (xem docs/cai-dat-apps-script.md).
+ * Mỗi nguồn chạy riêng: một file BI lỗi thì các sheet khác vẫn có số mới; lỗi
+ * được gom lại và ném ra cuối cùng để trigger báo đỏ.
+ */
+function runDaily() {
+  var errors = [];
+  function step(name, fn) {
+    try { fn(); } catch (e) { errors.push(name + ": " + e.message); console.error(name + " lỗi: " + e.message); }
+  }
+  // FC / AOP: chỉ bóc lại khi folder có thay đổi.
+  step("FC", function () { runFc(false); });
+  step("AOP", function () { runAop(false); });
+
+  // Bản đồ tỉnh → vùng suy từ file GTTC, dùng chung cho mọi nguồn.
+  var regionMap = null;
+  step("vol gtc", function () {
+    var raw = readTab_(CFG.sources.gtc.id, CFG.sources.gtc.tab);
+    regionMap = regionMapFrom(raw);
+    writeVol_("gtc", raw, regionMap);
+  });
+  if (!regionMap) throw new Error("Không đọc được file GTTC nên không có bản đồ vùng — dừng. " + errors.join(" | "));
+  ["created", "orderdate"].forEach(function (s) {
+    step("vol " + s, function () { writeVol_(s, readTab_(CFG.sources[s].id, CFG.sources[s].tab), regionMap); });
+  });
+  step("CP", function () {
+    var t0 = new Date();
+    var cp = aggregateCp({
+      vol: readTab_(CFG.cp.id, CFG.cp.vol),
+      opr: readTab_(CFG.cp.id, CFG.cp.opr),
+      odr: readTab_(CFG.cp.id, CFG.cp.odr),
+    }, regionMap);
+    var ss = SpreadsheetApp.openById(CFG.out.cp);
+    writeTab_(ss, CFG.tabs.cp, cp);
+    writeTab_(ss, CFG.tabs.meta, [
+      ["key", "value"],
+      ["refreshed_at", stamp_(new Date())],
+      ["source_file", CFG.cp.id],
+      ["data_through", throughOf_(CFG.cp.id)],
+      ["rows", cp.length - 1],
+      ["seconds", Math.round((new Date() - t0) / 1000)],
+    ]);
+  });
+  if (errors.length) throw new Error(errors.join(" | "));
 }
 
 /** Tạo trigger chạy mỗi sáng 8–9 giờ. Chạy tay một lần khi cài. */

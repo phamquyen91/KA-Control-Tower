@@ -2,12 +2,13 @@ import "server-only";
 
 import type { Channel } from "./aggData";
 import type { WeightBand } from "./labels";
-import { fetchDestTabs } from "./sheetSource";
+import { fetchSheetTabs } from "./sheetSource";
+import { TOWER_SHEETS } from "./towerSheets";
 import { AOP_RAW, AOP_REVISED_RAW, type TargetTuple } from "./targetData";
 
 // AOP (mục tiêu sản lượng theo tháng, đối chiếu GTTC) cho page Kinh doanh.
 //
-// NGUỒN CHÍNH: tab `aop_monthly` của sheet đích, do Apps Script
+// NGUỒN CHÍNH: tab `aop_monthly` của sheet "KA SPE Control Tower V2 – AOP", do Apps Script
 // (scripts/apps-script/Aop.gs) bóc từ folder AOP trên Drive
 // (1XWhSuOdOqk7BNaWzlR5fveWpelPmrKsN). KA thả bản AOP mới (năm mới, bản
 // hiệu chỉnh) vào folder là web tự có số, không phải sửa code.
@@ -88,8 +89,8 @@ const monthCell = (v: unknown) => {
 export async function getAopData(): Promise<AopSet> {
   if (!process.env.GOOGLE_SA_KEY) return snapshot(null);
   try {
-    const tabs = await fetchDestTabs(["aop_monthly", "aop_monthly_meta"]);
-    if (tabs.aop_monthly.length < 2) throw new Error("Sheet đích chưa có tab aop_monthly (Apps Script bóc AOP chưa chạy)");
+    const tabs = await fetchSheetTabs(TOWER_SHEETS.aop, ["aop_monthly", "aop_monthly_meta"]);
+    if (tabs.aop_monthly.length < 2) throw new Error("Sheet Tower – AOP chưa có tab aop_monthly (Apps Script bóc AOP chưa chạy)");
     const rows: AopRow[] = [];
     for (const r of tabs.aop_monthly.slice(1)) {
       const ch = String(r[1]).trim();

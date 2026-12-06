@@ -1,13 +1,14 @@
 import "server-only";
 
-import { fetchDestTabs } from "./sheetSource";
+import { fetchSheetTabs } from "./sheetSource";
+import { TOWER_SHEETS } from "./towerSheets";
 import { DAILY_FC, DAILY_FC_ASSIGNED, type FcKind } from "./targetData";
 import type { DataScope } from "./tabs";
 import type { WeightBand } from "./labels";
 
 // FC theo ngày cho page Kinh doanh và Campaign.
 //
-// NGUỒN CHÍNH: tab `fc_daily` của sheet đích, do Apps Script (scripts/apps-script/Fc.gs)
+// NGUỒN CHÍNH: tab `fc_daily` của sheet "KA SPE Control Tower V2 – FC", do Apps Script (scripts/apps-script/Fc.gs)
 // bóc từ folder FC trên Drive mỗi khi folder có file mới / sửa. KA thả file FC
 // tháng mới vào folder là web tự có số, không phải sửa code.
 //
@@ -94,8 +95,8 @@ const isoCell = (v: unknown) => {
 export async function getFcData(): Promise<FcSet> {
   if (!process.env.GOOGLE_SA_KEY) return snapshot(null);
   try {
-    const tabs = await fetchDestTabs(["fc_daily", "fc_daily_meta"]);
-    if (tabs.fc_daily.length < 2) throw new Error("Sheet đích chưa có tab fc_daily (Apps Script bóc FC chưa chạy)");
+    const tabs = await fetchSheetTabs(TOWER_SHEETS.fc, ["fc_daily", "fc_daily_meta"]);
+    if (tabs.fc_daily.length < 2) throw new Error("Sheet Tower – FC chưa có tab fc_daily (Apps Script bóc FC chưa chạy)");
     const rows: FcRow[] = [];
     for (const r of tabs.fc_daily.slice(1)) {
       const scope = String(r[1]).trim();

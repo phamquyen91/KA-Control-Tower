@@ -5,7 +5,7 @@
  * "FC Shopee Bulky <năm>" và "FC Shopee Express <năm>". SPE gửi file tháng mới
  * thì thả vào đúng folder — script tự thấy ở lần chạy sau.
  *
- * KẾT QUẢ: tab `fc_daily` trong sheet đích, mỗi dòng một ngày × kênh × block
+ * KẾT QUẢ: tab `fc_daily` trong sheet "… – FC" (CFG.out.fc), mỗi dòng một ngày × kênh × block
  * weight × loại FC:
  *   - kind = assigned  : dòng "Assigned" (số TẠO) — so với đơn theo created date.
  *   - kind = orderdate : dòng "Total" = Pickup + Dropoff (số HẸN LẤY) — so với
@@ -200,7 +200,7 @@ function runFc(force) {
   var props = PropertiesService.getScriptProperties();
   var files = listFolderFiles_(CFG_FC.rootId);
   var stamp = files.map(function (f) { return f.path + "@" + f.mtime; }).sort().join("|");
-  var dest = SpreadsheetApp.openById(CFG.destId);
+  var dest = SpreadsheetApp.openById(CFG.out.fc);
   if (!force && props.getProperty("fc_stamp") === stamp && dest.getSheetByName(CFG_FC.out)) return "unchanged";
 
   var parts = [], warnings = [];

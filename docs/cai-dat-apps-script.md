@@ -1,33 +1,45 @@
 # Cài Apps Script gộp dữ liệu BI cho Control Tower
 
 Page **Tình hình kinh doanh** và **Campaign Shopee** đọc số đã gộp từ thư mục BI
-"KAS tower control" (3 file sản lượng tuần + file "CP OPR ODR"). Các file gốc
-mỗi file ~400 nghìn dòng, nằm trong Workspace GHN — service account của web
-không được share file GHN, nên việc gộp chạy bằng Apps Script dưới một tài khoản
-GHN có quyền sửa sheet đích **KA control tower dest**, ghi kết quả vào các tab:
+"KAS tower control" (3 file sản lượng tuần + file "CP OPR ODR"), folder FC và
+folder AOP. File BI gốc nằm trong Workspace GHN, không share được cho service
+account của web, nên luồng là:
 
-| Tab | Nội dung |
-|---|---|
-| `agg_vol_wk` | tuần × client × nguồn (created / orderdate / gtc) × chiều (ALL, WEIGHT, LANE, PICK_REGION, DELI_REGION, PICK_WH, DELI_WH, PICK_WH_REGION) |
-| `agg_cp` | kỳ campaign × CP/ngày thường × D/D+1 × client × chỉ số (vol_created, opr, odr) × chiều (ALL, REGION, SELLER, WH), giữ tử số và mẫu số |
-| `agg_meta` | giờ chạy, tuần mới nhất của từng nguồn, số dòng |
-| `fc_daily` | FC theo ngày × kênh × block weight × loại (`assigned` = số tạo, `orderdate` = Pickup + Dropoff), bóc từ folder FC tháng |
-| `fc_daily_meta` | giờ bóc FC, số file, cảnh báo (file không đoán được kênh/block, Total ≠ Pickup + Dropoff…) |
-| `aop_monthly` | AOP theo tháng × kênh (SPB / SPE / SPR) × block weight × loại (`aop` = AOP chính, `revised` = bản hiệu chỉnh), bóc từ folder AOP |
-| `aop_monthly_meta` | giờ bóc AOP, số file, cảnh báo (sheet không xác định được năm…) |
+```
+File BI gốc (không đổi gì)  ──Apps Script, quyenpt1@ghn.vn, 8h sáng──▶  6 sheet Tower (chủ kasghn2026@gmail.com)  ──service account──▶  web
+```
 
-Chưa có 3 tab này thì web tự dùng bản chụp trong repo (`lib/snapshot/agg.ts`)
-và ghi rõ "bản chụp ngày …" ở chân trang.
+6 sheet Tower nằm trong folder
+[KA SPE Control Tower V2](https://drive.google.com/drive/folders/18kKBw8Yj40fZEuMUoVOLcC9YeEG9cZIE),
+**mỗi nguồn một sheet** để dễ kiểm soát và bàn giao (đổi chủ đúng sheet đó):
+
+| Sheet | Tab | Nội dung |
+|---|---|---|
+| … – vol created / vol orderdate / vol gtc | `agg_vol_wk` | tuần × client × chiều (ALL, WEIGHT, LANE, PICK_REGION, DELI_REGION, PICK_WH, DELI_WH, PICK_WH_REGION) — số đơn, tấn |
+| … – CP OPR ODR | `agg_cp` | kỳ campaign × CP/ngày thường × D/D+1 × client × chỉ số (vol_created, opr, odr) × chiều (ALL, REGION, SELLER, WH), giữ tử số và mẫu số |
+| 4 sheet trên | `agg_meta` | giờ gộp, file BI nguồn, tuần mới nhất, ngày chốt (`data_through`), số dòng |
+| … – FC | `fc_daily`, `fc_daily_meta` | FC theo ngày × kênh × block weight × loại (`assigned` = số tạo, `orderdate` = Pickup + Dropoff) |
+| … – AOP | `aop_monthly`, `aop_monthly_meta` | AOP theo tháng × kênh (SPB / SPE / SPR) × block weight × loại (`aop` / `revised`) |
+
+Sheet Tower chứa số **đã gộp** (vài nghìn – vài chục nghìn dòng), không phải
+bản sao từng dòng của BI: một file vol BI ~470 nghìn dòng × 15 cột ≈ 7 triệu ô,
+sao nguyên sẽ chạm giới hạn 10 triệu ô/sheet sau vài tháng và web không đọc kịp.
+Tra từng dòng thì mở file BI gốc.
+
+Ngày chốt cả bộ = ngày chốt của nguồn CHẬM nhất. Sheet nào chưa có tab thì web
+tự dùng bản chụp trong repo (`lib/snapshot/agg.ts`, FC/AOP trong
+`lib/targetData.ts`) và ghi rõ ở chân trang. Sheet **KA control tower dest** cũ
+không còn dùng cho hai page này.
 
 File **"Phiếu Inhouse - IH"** không thuộc phạm vi script này.
 
 ## 1. Chạy bằng tài khoản nào
 
 Chạy script bằng một tài khoản **@ghn.vn** đọc được cả 4 file BI, folder FC,
-folder AOP và có quyền **sửa** sheet đích. Hiện là **quyenpt1@ghn.vn** (cài
+folder AOP và có quyền **sửa** 6 sheet Tower. Hiện là **quyenpt1@ghn.vn** (cài
 06/12/2026). Trigger hằng ngày chạy dưới tài khoản đã bấm `installTrigger`.
 
-Không dùng tài khoản Gmail sở hữu sheet đích (kasghn2026@gmail.com): Workspace
+Không dùng tài khoản Gmail sở hữu sheet Tower (kasghn2026@gmail.com): Workspace
 GHN chặn share file / folder ra Gmail ngoài, nên tài khoản đó không đọc được
 nguồn.
 
@@ -36,8 +48,10 @@ mở tệp") — dùng cửa sổ ẩn danh chỉ đăng nhập đúng tài kho�
 
 ## 2. Dán script
 
-1. Mở sheet **KA control tower dest** bằng tài khoản ở mục 1.
-2. Tiện ích mở rộng → Apps Script → tạo 3 file `Code.gs`, `Fc.gs` và `Aop.gs`,
+1. Mở project Apps Script **KA Control Tower V2** (hiện gắn với sheet KA control
+   tower dest — chỉ là nơi để project, script không ghi gì vào sheet đó) bằng
+   tài khoản ở mục 1.
+2. Tạo 3 file `Code.gs`, `Fc.gs` và `Aop.gs`,
    dán toàn bộ nội dung 3 file cùng tên trong `scripts/apps-script/`.
 3. Mục **Dịch vụ** (Services) → thêm **Drive API** (cần để chuyển tạm file
    .xlsx FC sang Google Sheet khi đọc; bản tạm bị xoá ngay sau khi đọc).
@@ -47,7 +61,7 @@ mở tệp") — dùng cửa sổ ẩn danh chỉ đăng nhập đúng tài kho�
 ## 3. Chạy thử một lần
 
 Chọn hàm `runDaily` → Chạy → cấp quyền khi Google hỏi. Lần đầu mất 2–4 phút.
-Xong thì sheet đích có 3 tab `agg_*`; tab `agg_meta` ghi `refreshed_at`.
+Xong thì 4 sheet vol / CP có tab `agg_*`; tab `agg_meta` của từng sheet ghi `refreshed_at` và `data_through`.
 
 Nếu báo lỗi "Không thấy tab …" hoặc "Thiếu cột …": file nguồn đã đổi tên tab
 hoặc tên cột — sửa `CFG` ở đầu `Code.gs` (và sửa luôn trong repo cho khớp).
@@ -103,7 +117,7 @@ nhờ team data kiểm tra, vì script gộp chỉ đọc được số mà file
 
 ## 5. Web nhận số
 
-Web đọc `agg_*` qua service account sẵn có, cache 1 giờ. Không cần deploy lại.
+Web đọc 6 sheet Tower qua service account sẵn có, cache 1 giờ. Không cần deploy lại.
 
 ## Cập nhật bản chụp trong repo (dự phòng)
 
