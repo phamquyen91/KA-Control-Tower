@@ -1,11 +1,15 @@
 "use client";
 
-import { useId, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import s from "./Dash.module.css";
 
 // Bộ thành phần dùng chung cho page Tình hình kinh doanh và Campaign (mock-up v3).
-// Biểu đồ vẽ SVG tay, một trục duy nhất: mục tiêu là vạch ngang trên cùng
-// trục với cột, % hoàn thành in thành dòng chữ dưới tên kỳ — không dùng trục thứ hai.
+// Biểu đồ vẽ SVG tay, một trục duy nhất: mục tiêu là ĐƯỜNG nối các kỳ, vẽ đè lên
+// cột trên cùng trục; % hoàn thành in thành dòng chữ dưới tên kỳ — không dùng trục thứ hai.
+//
+// Biểu đồ vẽ theo ĐÚNG bề rộng thật của khung (đo bằng ResizeObserver) chứ không
+// phóng một khổ cố định: phóng thì chữ 11px trong SVG thành 25–30px trên màn rộng,
+// to và thô, lệch hẳn với chữ trong bảng.
 
 /* ------------------------------ Định dạng ------------------------------ */
 
@@ -52,7 +56,7 @@ export function Pill({ tone, children }: { tone: "ok" | "warn" | "bad" | "na"; c
 
 export function Meter({ value, marker, color, track, label }: { value: number; marker?: number; color?: string; track?: string; label: string }) {
   return (
-    <div className={s.meter} style={track ? { background: track } : undefined} role="img" aria-label={label}>
+    <div className={s.meter} style={track ? { background: track } : undefined} role="img" aria-label={label} title={label}>
       <i style={{ width: `${Math.max(0, Math.min(value, 1)) * 100}%`, background: color }} />
       {marker != null && <u style={{ left: `${Math.min(marker, 1) * 100}%` }} />}
     </div>
@@ -222,6 +226,25 @@ function useTip() {
   return { bind, node };
 }
 
+/* ------------------------------ Bề rộng thật ------------------------------ */
+
+/** Bề rộng thật (px) của khung chứa biểu đồ; trước khi đo dùng `fallback`. */
+function useWidth(fallback: number) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [w, setW] = useState(fallback);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const ro = new ResizeObserver((es) => {
+      const cw = Math.round(es[0].contentRect.width);
+      if (cw > 0) setW(cw);
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  return [ref, w] as const;
+}
+
 /* ------------------------------ Thang trục ------------------------------ */
 
 function niceTop(max: number) {
@@ -261,7 +284,7 @@ export function ColumnChart({
 }: {
   labels: string[];
   series: ColSeries[];
-  /** Vạch mục tiêu ngang trên từng cột (cùng trục). */
+  /** Đường mục tiêu nối các kỳ, vẽ đè lên cột (cùng trục). */
   targets?: { values: (number | null)[]; color: string; dashed?: boolean }[];
   /** Đường so sánh (vd cùng kỳ năm trước), cùng trục. */
   line?: { values: (number | null)[]; color: string; hollow?: number[] };
@@ -279,11 +302,13 @@ export function ColumnChart({
 }) {
   const { bind, node } = useTip();
   const hid = useId().replace(/:/g, "");
+  const [box, measured] = useWidth(width);
+  width = measured;
   const n = labels.length;
-  const L = pctRows.length ? 66 : 50,
+  const L = pctRows.length ? 60 : 48,
     R = 10,
     T = 16,
-    B = 26 + pctRows.length * 17,
+    B = 28 + pctRows.length * 18,
     PW = width - L - R,
     PH = height - T - B;
   const tot = labels.map((_, i) =>
@@ -296,10 +321,12 @@ export function ColumnChart({
   const x = (i: number) => L + ((i + 0.5) * PW) / n;
   const y = (v: number) => T + PH - (v / top) * PH;
   const slot = PW / n;
-  const bw = grouped ? Math.min(22, (slot * 0.7) / series.length) : Math.min(26, slot * 0.62);
+  const bw = grouped ? Math.min(24, (slot * 0.7) / series.length) : Math.min(40, slot * 0.56);
+  const path = (vals: (number | null)[]) =>
+    vals.map((v, i) => (v == null ? "" : `${vals[i - 1] == null ? "M" : "L"}${x(i)},${y(v)}`)).join("");
   return (
-    <div className={s.chart} style={{ minWidth }}>
-      <svg viewBox={`0 0 ${width} ${height}`} role="img">
+    <div className={s.chart} style={{ minWidth }} ref={box}>
+      <svg viewBox={`0 0 ${width} ${height}`} width={width} height={height} role="img">
         <defs>
           <pattern id={`h${hid}`} width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
             <rect width="6" height="6" fill="#fff" />
@@ -323,7 +350,7 @@ export function ColumnChart({
               const v = sr.values[i];
               if (v == null || v <= 0) return null;
               const bx = x(i) - (bw * series.length + 3 * (series.length - 1)) / 2 + j * (bw + 3);
-              return <rect key={`${i}-${j}`} x={bx} y={y(v)} width={bw} height={y(0) - y(v)} rx={2} fill={hatch.includes(i) ? `url(#h${hid})` : sr.color} opacity={fade.includes(i) ? 0.5 : 1} />;
+              return <rect key={`${i}-${j}`} x={bx} y={y(v)} width={bw} height={y(0) - y(v)} rx={3} fill={hatch.includes(i) ? `url(#h${hid})` : sr.color} opacity={fade.includes(i) ? 0.45 : 1} />;
             });
           }
           let base = 0;
@@ -333,44 +360,44 @@ export function ColumnChart({
             const y1 = y(base + v),
               y0 = y(base) - (j ? 1.5 : 0);
             base += v;
-            return <rect key={`${i}-${j}`} x={x(i) - bw / 2} y={y1} width={bw} height={Math.max(0, y0 - y1)} fill={hatch.includes(i) ? `url(#h${hid})` : sr.color} opacity={fade.includes(i) ? 0.5 : 1} />;
+            const isTop = series.slice(j + 1).every((o) => !(o.values[i] && o.values[i]! > 0));
+            const h = Math.max(0, y0 - y1);
+            const fill = hatch.includes(i) ? `url(#h${hid})` : sr.color;
+            const op = fade.includes(i) ? 0.45 : 1;
+            // Đầu cột bo tròn 3px, chân cột vuông trên trục.
+            return isTop && h > 4 ? (
+              <path key={`${i}-${j}`} d={`M${x(i) - bw / 2},${y0}V${y1 + 3}q0,-3 3,-3H${x(i) + bw / 2 - 3}q3,0 3,3V${y0}Z`} fill={fill} opacity={op} />
+            ) : (
+              <rect key={`${i}-${j}`} x={x(i) - bw / 2} y={y1} width={bw} height={h} fill={fill} opacity={op} />
+            );
           });
         })}
-        {targets.map((t, k) =>
-          t.values.map((v, i) =>
-            v == null ? null : (
-              <line key={`t${k}-${i}`} x1={x(i) - Math.max(bw / 2 + 4, 9)} x2={x(i) + Math.max(bw / 2 + 4, 9)} y1={y(v)} y2={y(v)} stroke={t.color} strokeWidth={2.5} strokeDasharray={t.dashed ? "4 3" : undefined} />
-            ),
-          ),
-        )}
         {line && (
-          <>
-            <path
-              d={line.values
-                .map((v, i) => (v == null ? "" : `${line.values[i - 1] == null ? "M" : "L"}${x(i)},${y(v)}`))
-                .join("")}
-              fill="none"
-              stroke={line.color}
-              strokeWidth={2}
-              strokeDasharray="5 4"
-            />
+          <g>
+            <path d={path(line.values)} fill="none" stroke={line.color} strokeWidth={1.75} strokeDasharray="5 4" />
             {line.values.map((v, i) =>
               v == null ? null : (
-                <circle key={i} cx={x(i)} cy={y(v)} r={4} fill={line.hollow?.includes(i) ? "#fff" : line.color} stroke={line.hollow?.includes(i) ? line.color : "#fff"} strokeWidth={1.5} />
+                <circle key={i} cx={x(i)} cy={y(v)} r={3.5} fill={line.hollow?.includes(i) ? "#fff" : line.color} stroke={line.hollow?.includes(i) ? line.color : "#fff"} strokeWidth={1.5} />
               ),
             )}
-          </>
+          </g>
         )}
+        {targets.map((t, k) => (
+          <g key={`t${k}`}>
+            <path d={path(t.values)} fill="none" stroke={t.color} strokeWidth={2} strokeDasharray={t.dashed ? "6 4" : undefined} strokeLinejoin="round" />
+            {t.values.map((v, i) => (v == null ? null : <circle key={i} cx={x(i)} cy={y(v)} r={3.5} fill={t.color} stroke="#fff" strokeWidth={1.5} />))}
+          </g>
+        ))}
         {labels.map((l, i) => (
           <g key={`l${i}`}>
             {(n - 1 - i) % every === 0 && (
-              <text x={x(i)} y={T + PH + 16} textAnchor="middle" className={s.tick}>
+              <text x={x(i)} y={T + PH + 17} textAnchor="middle" className={s.tick}>
                 {l}
               </text>
             )}
             {pctRows.map((row, k) =>
               row.cells[i] ? (
-                <text key={k} x={x(i)} y={T + PH + 33 + k * 17} textAnchor="middle" className={s.pc} style={{ fill: row.cells[i]![1] }}>
+                <text key={k} x={x(i)} y={T + PH + 35 + k * 18} textAnchor="middle" className={s.pc} style={{ fill: row.cells[i]![1] }}>
                   {row.cells[i]![0]}
                 </text>
               ) : null,
@@ -379,7 +406,7 @@ export function ColumnChart({
           </g>
         ))}
         {pctRows.map((row, k) => (
-          <text key={`pl${k}`} x={L - 6} y={T + PH + 33 + k * 17} textAnchor="end" className={s.pc} style={{ fill: "#85888e" }}>
+          <text key={`pl${k}`} x={L - 6} y={T + PH + 35 + k * 18} textAnchor="end" className={s.pcLbl}>
             {row.label}
           </text>
         ))}
@@ -413,6 +440,8 @@ export function LineChart({
   height?: number;
 }) {
   const { bind, node } = useTip();
+  const [box, measured] = useWidth(width);
+  width = measured;
   const n = labels.length;
   const L = 46,
     R = 84,
@@ -432,8 +461,8 @@ export function LineChart({
     .sort((a, b) => a.y - b.y);
   for (let k = 1; k < ends.length; k++) if (ends[k].y - ends[k - 1].y < 14) ends[k].y = ends[k - 1].y + 14;
   return (
-    <div className={s.chart} style={{ minWidth: 480 }}>
-      <svg viewBox={`0 0 ${width} ${height}`} role="img">
+    <div className={s.chart} style={{ minWidth: 480 }} ref={box}>
+      <svg viewBox={`0 0 ${width} ${height}`} width={width} height={height} role="img">
         {Array.from({ length: 6 }, (_, k) => lo + k * step).map((v) => (
           <g key={v}>
             <line x1={L} x2={width - R} y1={y(v)} y2={y(v)} className={s.grid} />
@@ -486,8 +515,8 @@ export function LineChart({
 
 export function AreaShare({ labels, keys, colors, rows, tip }: { labels: string[]; keys: string[]; colors: string[]; rows: number[][]; tip: (i: number) => Tip }) {
   const { bind, node } = useTip();
-  const w = 1000,
-    h = 330,
+  const [box, w] = useWidth(1000);
+  const h = 330,
     L = 46,
     R = 170,
     T = 14,
@@ -522,8 +551,8 @@ export function AreaShare({ labels, keys, colors, rows, tip }: { labels: string[
     .reverse();
   for (let i = 1; i < ends.length; i++) if (ends[i].y - ends[i - 1].y < 18) ends[i].y = ends[i - 1].y + 18;
   return (
-    <div className={s.chart} style={{ minWidth: 640 }}>
-      <svg viewBox={`0 0 ${w} ${h}`} role="img">
+    <div className={s.chart} style={{ minWidth: 640 }} ref={box}>
+      <svg viewBox={`0 0 ${w} ${h}`} width={w} height={h} role="img">
         {layers.map((l) => (
           <g key={l.k}>
             <path d={l.d} fill={colors[l.j]} />

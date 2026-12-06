@@ -32,7 +32,7 @@ import { gateFor, useApi } from "./dash/useApi";
 const CH_LABEL: Record<Channel, string> = { SPB: "Shopee Bulky", SPE: "Shopee Express", SPR: "Shopee Reverse" };
 const CHS: Channel[] = ["SPB", "SPE", "SPR"];
 const LANE_COLORS = ["#1f5fa8", "#159a8c", "#fe5f00", "#8e44ad", "#d99a00"];
-const TEAM_COLORS = ["#1f5fa8", "#fe5f00", "#159a8c", "#8e44ad", "#d99a00", "#8d9197"];
+const TEAM_COLORS = ["#1f5fa8", "#fe5f00", "#159a8c", "#8e44ad", "#d99a00", "#8d9197", "#c2185b", "#6d4c41"];
 
 const mNum = (m: string) => Number(m.slice(5, 7));
 const mLbl = (m: string) => `T${mNum(m)}`;
@@ -77,7 +77,7 @@ function Biz({ p }: { p: BizV2Payload }) {
       </div>
       <div className={s.grid3}>
         {CHS.map((k) => (
-          <Overview key={k} ch={k} c={p.ch[k]} cur={cur} dataThrough={p.dataThrough} exact={p.monthExact} />
+          <Overview key={k} ch={k} c={p.ch[k]} cur={cur} dataThrough={p.dataThrough} />
         ))}
       </div>
       {!p.monthExact && (
@@ -112,7 +112,7 @@ function Biz({ p }: { p: BizV2Payload }) {
       <TimeBlock key={`t${ch}`} ch={ch} c={c} p={p} />
       <GeoBlock key={`g${ch}`} c={c} p={p} />
       <WeightBlock key={`k${ch}`} ch={ch} c={c} p={p} />
-      <LaneBlock key={`l${ch}`} ch={ch} c={c} p={p} />
+      <LaneBlock key={`l${ch}`} c={c} p={p} />
       {ch !== "SPE" && <TeamBlock key={`d${ch}`} c={c} p={p} />}
 
       <Foot p={p} />
@@ -134,10 +134,9 @@ function Group({ id, title, sub, right }: { id: string; title: string; sub?: str
 
 /* ------------------------------ Tổng quan ------------------------------ */
 
-function Overview({ ch, c, cur, dataThrough, exact }: { ch: Channel; c: ChannelBiz; cur: string; dataThrough: string; exact: boolean }) {
+function Overview({ ch, c, cur, dataThrough }: { ch: Channel; c: ChannelBiz; cur: string; dataThrough: string }) {
   const m = c.mtd;
   const prev = addDays(`${cur}-01`, -1).slice(0, 7);
-  const weekly = !exact;
   return (
     <div className={s.card}>
       <div className={s.row}>
@@ -145,15 +144,14 @@ function Overview({ ch, c, cur, dataThrough, exact }: { ch: Channel; c: ChannelB
         {m.completion != null ? <Pill tone={tone(m.completion >= m.pace ? 1 : m.completion / m.pace)}>{P(m.completion)} AOP tháng</Pill> : <Pill tone="na">Chưa có AOP</Pill>}
       </div>
       <span className={s.lbl}>
-        GTTC MTD {mLbl(cur)}
-        {weekly ? " · quy từ tuần, gần đúng" : ` · tới ${dLbl(dataThrough)}`}
+        GTTC MTD {mLbl(cur)} · tới {dLbl(dataThrough)}
       </span>
       <div className={s.big}>{N(m.gtc)}</div>
       {m.completion != null ? (
         <>
-          <Meter value={m.completion} marker={m.pace} label={`Đạt ${P(m.completion)} AOP tháng, nhịp cần ${P(m.pace)}`} />
+          <Meter value={m.completion} marker={m.pace} label={`Đạt ${P(m.completion)} AOP tháng · vạch đen = nhịp cần tới ${dLbl(dataThrough)} (${P(m.pace, 0)})`} />
           <span className={s.fine}>
-            AOP {mLbl(cur)}: {N(m.aop)} · vạch đen = nhịp cần tới ngày chốt ({P(m.pace, 0)})
+            AOP {mLbl(cur)}: {N(m.aop)}
           </span>
         </>
       ) : (
@@ -185,7 +183,9 @@ function Overview({ ch, c, cur, dataThrough, exact }: { ch: Channel; c: ChannelB
         {c.ytd.completion != null ? (
           <>
             <Meter value={c.ytd.completion} marker={1} label={`Đạt ${P(c.ytd.completion)} AOP YTD`} />
-            <span className={s.fine}>AOP YTD (tới ngày chốt): {N(c.ytd.target)}</span>
+            <span className={s.fine}>
+              AOP YTD tới {dLbl(dataThrough)}: {N(c.ytd.target)}
+            </span>
           </>
         ) : (
           <>
@@ -374,8 +374,8 @@ function TimeBlock({ ch, c, p }: { ch: Channel; c: ChannelBiz; p: BizV2Payload }
         title={isGtc ? "GTTC theo tháng · 13 tháng" : "Đơn tạo theo tháng so FC · 13 tháng"}
         note={
           isGtc
-            ? `Vạch đen = AOP tháng${hasRev ? ", vạch cam đứt = AOP điều chỉnh" : ""}; đường đứt xám = GTTC cùng tháng năm trước. ${mLbl(curM)} đang chạy (cột nhạt): % AOP so trọn tháng nên thấp là đúng bản chất; YoY so theo TB/ngày.${p.monthExact ? "" : " Tháng quy từ tuần, gần đúng."}`
-            : `Vạch cam = FC Assigned (số tạo) của tháng; tháng đang chạy so FC luỹ kế tới ngày chốt.${hasYoy ? " Đường đứt xám = cùng tháng năm trước." : " Đơn tạo chỉ có từ T1/2026 nên YoY tự hiện từ T1/2027."}`
+            ? `${mLbl(curM)} đang chạy (cột nhạt): % AOP so trọn tháng nên còn thấp; YoY so theo TB/ngày.`
+            : `Tháng đang chạy so FC luỹ kế tới ${dLbl(p.dataThrough)}.${hasYoy ? "" : " Đơn tạo chỉ có từ T1/2026 nên YoY tự hiện từ T1/2027."}`
         }
         legend={
           <>
@@ -509,8 +509,8 @@ function GeoBlock({ c, p }: { c: ChannelBiz; p: BizV2Payload }) {
     <>
       <Group id="diaban" title="Sản lượng theo địa bàn" sub="HN = Hà Nội · HCM = HCM mới (gồm Bình Dương, Vũng Tàu) · Tỉnh = còn lại" />
       <div className={s.grid1}>
-        <Card title="Lấy hàng — đơn tạo theo vùng lấy" note={p.monthExact ? undefined : "Tháng quy từ tuần (tuần tính vào tháng chứa thứ Năm) — gần đúng."} table={() => <ShareTable p={p} grid={c.geoPick} cols={cols} />} />
-        <Card title="Giao hàng — GTTC theo vùng giao" note={`${p.monthExact ? "" : "Tháng quy từ tuần — gần đúng. "}Nguồn BI chỉ có từ 29/12/2025 nên chưa đủ 13 tháng.`} table={() => <ShareTable p={p} grid={c.geoDeli} cols={cols} />} />
+        <Card title="Lấy hàng — đơn tạo theo vùng lấy" table={() => <ShareTable p={p} grid={c.geoPick} cols={cols} />} />
+        <Card title="Giao hàng — GTTC theo vùng giao" note="Nguồn BI chỉ có từ 29/12/2025 nên chưa đủ 13 tháng." table={() => <ShareTable p={p} grid={c.geoDeli} cols={cols} />} />
       </div>
     </>
   );
@@ -535,7 +535,7 @@ function WeightBlock({ ch, c, p }: { ch: Channel; c: ChannelBiz; p: BizV2Payload
       <div className={s.grid2}>
         <Card
           title={`GTTC nhóm ${W.bands[b]}${hasAop ? " so AOP" : ""}`}
-          note={hasAop ? "Vạch đen = AOP của nhóm. Tháng đang chạy so AOP trọn tháng." : "Kênh này chưa có AOP theo nhóm khối lượng. Tháng quy từ tuần."}
+          note={hasAop ? "Tháng đang chạy so AOP trọn tháng." : "Kênh này chưa có AOP theo nhóm khối lượng."}
           controls={<Seg label="Nhóm" value={b} onChange={setB} options={W.bands.map((x, j) => [j, x] as [number, string])} />}
           legend={
             <>
@@ -569,8 +569,8 @@ function WeightBlock({ ch, c, p }: { ch: Channel; c: ChannelBiz; p: BizV2Payload
           )}
         />
         <Card
-          title="Tấn và kg/đơn theo nhóm"
-          note={`Từ file GTTC (weight_tan)${p.monthExact ? "." : ", tháng quy từ tuần — gần đúng."}`}
+          title="GTTC theo khối lượng"
+          note="Số đơn GTTC, tấn và kg/đơn của từng nhóm — từ file GTTC (weight_tan)."
           table={() => (
             <Table
               groups={[{ label: "", span: 1 }, ...W.bands.map((x) => ({ label: x, span: 3 }))]}
@@ -589,13 +589,13 @@ function WeightBlock({ ch, c, p }: { ch: Channel; c: ChannelBiz; p: BizV2Payload
 
 /* ------------------------------ Lane ------------------------------ */
 
-function LaneBlock({ ch, c, p }: { ch: Channel; c: ChannelBiz; p: BizV2Payload }) {
+function LaneBlock({ c, p }: { c: ChannelBiz; p: BizV2Payload }) {
   const rows = monthsWithData(p, c.lane.rows);
   const labels = rows.map(({ m }) => mLblY(m));
   const data = rows.map(({ k }) => c.lane.rows[k]);
   return (
     <>
-      <Group id="lane" title="Tỷ trọng đơn tạo theo lane" sub={ch === "SPR" ? "quy từ tuần" : "tab vol theo tháng"} />
+      <Group id="lane" title="Tỷ trọng đơn tạo theo lane" />
       <div className={s.grid1}>
         <Card
           title="Cơ cấu lane theo tháng"
@@ -628,13 +628,19 @@ function LaneBlock({ ch, c, p }: { ch: Channel; c: ChannelBiz; p: BizV2Payload }
 function TeamBlock({ c, p }: { c: ChannelBiz; p: BizV2Payload }) {
   const [area, setArea] = useState<"ALL" | "HN" | "HCM">("ALL");
   const grid = c.team.rows[area];
+  const rows = monthsWithData(p, grid);
+  const labels = rows.map(({ m }) => mLblY(m));
+  const cur = p.months.length - 1;
+  const teams = c.team.teams;
+  const color = (j: number) => TEAM_COLORS[j % TEAM_COLORS.length];
   return (
     <>
       <Group id="doi" title="Sản lượng theo đội lấy hàng" sub="đơn tạo theo loại kho lấy (pick_wh_type)" />
       <div className={s.grid1}>
         <Card
+          wide
           title={`Đội lấy hàng · ${area === "ALL" ? "Toàn quốc" : area}`}
-          note={p.monthExact ? undefined : "Tháng quy từ tuần — gần đúng."}
+          note={`Cột chồng = đơn tạo của từng đội; rê chuột xem tỷ trọng. ${mLbl(p.months[cur])} đang chạy (cột nhạt).`}
           controls={
             <Seg
               label="Khu vực"
@@ -647,8 +653,23 @@ function TeamBlock({ c, p }: { c: ChannelBiz; p: BizV2Payload }) {
               ]}
             />
           }
-          legend={c.team.teams.map((t, j) => <Swatch key={t} color={TEAM_COLORS[j % TEAM_COLORS.length]} label={t} />)}
-          table={() => <ShareTable p={p} grid={grid} cols={c.team.teams} />}
+          legend={teams.map((t, j) => <Swatch key={t} color={color(j)} label={t} />)}
+          chart={() => (
+            <ColumnChart
+              labels={labels}
+              series={teams.map((t, j) => ({ name: t, color: color(j), values: rows.map(({ k }) => grid[k][j] || null) }))}
+              fade={rows.map(({ k }, j) => (k === cur ? j : -1)).filter((j) => j >= 0)}
+              tip={(i) => {
+                const r = grid[rows[i].k];
+                const t = sum(r) || 1;
+                return {
+                  title: labels[i],
+                  rows: [...teams.map((tm, j) => [tm, `${N(r[j])} · ${P(r[j] / t)}`] as [string, string]), ["Tổng", N(sum(r))]],
+                };
+              }}
+            />
+          )}
+          table={() => <ShareTable p={p} grid={grid} cols={teams} />}
         />
       </div>
     </>

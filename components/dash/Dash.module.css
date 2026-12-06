@@ -76,11 +76,12 @@
 .chip[aria-pressed="true"] { background: var(--blue); border-color: var(--blue); color: #fff; }
 
 .chart { position: relative; }
-.chart svg { display: block; width: 100%; height: auto; }
+.chart svg { display: block; max-width: none; font-family: inherit; }
 .grid { stroke: #ececea; }
 .axis { stroke: #b9bbc0; }
-.tick { font-size: 11px; fill: var(--text-3); }
-.pc { font-size: 10.5px; font-weight: 700; }
+.tick { font-size: 11px; fill: var(--text-3); font-variant-numeric: tabular-nums; }
+.pc { font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.pcLbl { font-size: 11px; font-weight: 500; fill: var(--text-3); }
 .cap { font-size: 11px; font-weight: 700; fill: var(--text); }
 .inArea { fill: #fff; font-weight: 700; font-size: 13px; }
 .hit { fill: transparent; outline: none; cursor: pointer; }
@@ -100,7 +101,7 @@
 .cellD0 { background: #fff8f2; }
 .cellD1 { background: #f4f7fb; }
 .shareCell { position: relative; display: inline-block; min-width: 56px; color: var(--text-2); }
-.shareCell i { position: absolute; right: 0; top: 0; bottom: 0; background: var(--blue-tint); border-radius: 3px; max-width: 100%; }
+.shareCell i { position: absolute; right: 0; top: 0; bottom: 0; background: rgba(254, 95, 0, 0.16); border-radius: 3px; max-width: 100%; }
 .shareCell span { position: relative; padding: 0 3px; }
 
 .ops { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
