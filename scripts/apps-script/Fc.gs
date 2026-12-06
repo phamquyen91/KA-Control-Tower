@@ -170,11 +170,26 @@ function listFolderFiles_(rootId) {
   return out;
 }
 
-/** Mở file dưới dạng Google Sheet; xlsx thì chuyển tạm một bản rồi xoá sau. */
+/**
+ * Mở file dưới dạng Google Sheet; xlsx thì chuyển tạm một bản rồi xoá sau.
+ * Chuyển nhiều file liền nhau dễ dính "User rate limit exceeded" của Drive API,
+ * nên mỗi lần chuyển nghỉ một nhịp và gặp giới hạn thì chờ lâu dần rồi thử lại.
+ */
 function openAsSheet_(file) {
   if (file.getMimeType() === MimeType.GOOGLE_SHEETS) return { ss: SpreadsheetApp.openById(file.getId()), tmp: null };
-  var tmp = Drive.Files.create({ name: "tmp-fc-" + file.getName(), mimeType: MimeType.GOOGLE_SHEETS }, file.getBlob());
-  return { ss: SpreadsheetApp.openById(tmp.id), tmp: tmp.id };
+  var wait = 2000;
+  for (var attempt = 1; ; attempt++) {
+    try {
+      Utilities.sleep(800);
+      var tmp = Drive.Files.create({ name: "tmp-fc-" + file.getName(), mimeType: MimeType.GOOGLE_SHEETS }, file.getBlob());
+      return { ss: SpreadsheetApp.openById(tmp.id), tmp: tmp.id };
+    } catch (e) {
+      var limited = /rate limit|quota|429|403/i.test(String(e && e.message));
+      if (!limited || attempt >= 6) throw e;
+      Utilities.sleep(wait);
+      wait *= 2;
+    }
+  }
 }
 
 /**

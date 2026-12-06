@@ -3,8 +3,8 @@
 Page **Tình hình kinh doanh** và **Campaign Shopee** đọc số đã gộp từ thư mục BI
 "KAS tower control" (3 file sản lượng tuần + file "CP OPR ODR"). Các file gốc
 mỗi file ~400 nghìn dòng, nằm trong Workspace GHN — service account của web
-không được share file GHN, nên việc gộp chạy bằng Apps Script dưới tài khoản
-sở hữu sheet đích **KA control tower dest**, ghi kết quả vào 3 tab:
+không được share file GHN, nên việc gộp chạy bằng Apps Script dưới một tài khoản
+GHN có quyền sửa sheet đích **KA control tower dest**, ghi kết quả vào các tab:
 
 | Tab | Nội dung |
 |---|---|
@@ -21,25 +21,22 @@ và ghi rõ "bản chụp ngày …" ở chân trang.
 
 File **"Phiếu Inhouse - IH"** không thuộc phạm vi script này.
 
-## 1. Xin quyền đọc file nguồn
+## 1. Chạy bằng tài khoản nào
 
-Nhờ chủ thư mục BI share quyền **Người xem** cho tài khoản sở hữu sheet đích
-(4 file, không cần cả thư mục):
+Chạy script bằng một tài khoản **@ghn.vn** đọc được cả 4 file BI, folder FC,
+folder AOP và có quyền **sửa** sheet đích. Hiện là **quyenpt1@ghn.vn** (cài
+06/12/2026). Trigger hằng ngày chạy dưới tài khoản đã bấm `installTrigger`.
 
-- KAS tower control - vol created (wk)
-- KAS tower control - vol orderdate (wk)
-- KAS tower control - vol gtc (wk)
-- CP OPR ODR
+Không dùng tài khoản Gmail sở hữu sheet đích (kasghn2026@gmail.com): Workspace
+GHN chặn share file / folder ra Gmail ngoài, nên tài khoản đó không đọc được
+nguồn.
 
-Và share quyền **Người xem** folder FC tháng
-(`https://drive.google.com/drive/folders/1qnBPRfNTYNEoKv3Wu7J7gOmTUxP_JfB6`,
-chủ là quyenpt1@ghn.vn) và folder AOP
-(`https://drive.google.com/drive/folders/1XWhSuOdOqk7BNaWzlR5fveWpelPmrKsN`)
-cho cùng tài khoản đó.
+Trình duyệt đăng nhập nhiều tài khoản Google hay mở nhầm tài khoản ("không thể
+mở tệp") — dùng cửa sổ ẩn danh chỉ đăng nhập đúng tài khoản trên.
 
 ## 2. Dán script
 
-1. Mở sheet **KA control tower dest** bằng tài khoản sở hữu.
+1. Mở sheet **KA control tower dest** bằng tài khoản ở mục 1.
 2. Tiện ích mở rộng → Apps Script → tạo 3 file `Code.gs`, `Fc.gs` và `Aop.gs`,
    dán toàn bộ nội dung 3 file cùng tên trong `scripts/apps-script/`.
 3. Mục **Dịch vụ** (Services) → thêm **Drive API** (cần để chuyển tạm file

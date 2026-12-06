@@ -2,8 +2,9 @@
  * KA Control Tower — gộp dữ liệu nguồn thành bảng nhỏ cho web đọc.
  *
  * CHẠY Ở ĐÂU: Apps Script gắn với sheet đích "KA control tower dest"
- * (Extensions → Apps Script), dưới tài khoản sở hữu sheet đích. Tài khoản đó
- * phải được share quyền XEM 4 file nguồn trong folder BI.
+ * (Extensions → Apps Script), chạy dưới một tài khoản @ghn.vn có quyền sửa sheet
+ * đích và đọc được 4 file BI + folder FC/AOP (hiện là quyenpt1@ghn.vn). Gmail
+ * sở hữu sheet đích không dùng được: GHN chặn share file ra Gmail ngoài.
  *
  * VÌ SAO PHẢI GỘP: mỗi file nguồn ~400 nghìn dòng theo tuần × tỉnh lấy × tỉnh
  * giao × lane × khối lượng × đội. Web chỉ cần tổng theo từng chiều, nên gộp
