@@ -14,11 +14,13 @@
  *
  * Luật bóc giữ đúng như scripts/gen-fc.py (bản tạo FC trong repo):
  *   - Hàng ngày: hàng đầu tiên trong 20 hàng đầu có trên 5 ô ngày.
- *   - Nhãn dòng nằm ở 4 cột đầu: "Total" / "Hẹn lấy" / "Orderdate",
- *     "Pickup", "Dropoff", "Assigned".
+ *   - Nhãn dòng nằm ở 4 cột đầu. Hai kiểu file SPE từng gửi:
+ *       cũ (T1–T11/2026): "Total" / "Hẹn lấy" / "Orderdate", "Pickup", "Dropoff", "Assigned";
+ *       mới (từ T12/2026): cột method "pu", "do", "assigned", dòng tổng "GHN Bulky Total".
  *   - Total phải bằng Pickup + Dropoff từng ngày (lệch > 1 thì bỏ sheet đó và
  *     ghi cảnh báo, không nạp số sai).
- *   - Bulky: block weight đọc từ tên sheet, không có thì từ tên file.
+ *   - Bulky: block weight đọc từ tên sheet, không có thì từ tên file; không có
+ *     ở cả hai thì coi là FC TỔNG của Bulky (band = total, kiểu file từ T12/2026).
  *   - Trùng tháng × kênh × block: lấy bản NHIỀU NGÀY NHẤT, hoà thì bản sửa sau cùng.
  *
  * Phần "hàm bóc" là JavaScript thuần để Node kiểm được với file trên máy.
@@ -32,6 +34,18 @@ var CFG_FC = {
 
 var FC_HEADER = ["date", "scope", "band", "kind", "value", "source"];
 var FC_TOTAL_LABELS = ["total", "hẹn lấy", "orderdate"];
+
+/** Ô nhãn (đã trim + lowercase) có phải dòng `kind` không — chịu cả hai kiểu file. */
+function fcLabelIs_(t, kind) {
+  if (kind === "total") {
+    for (var i = 0; i < FC_TOTAL_LABELS.length; i++) if (t.indexOf(FC_TOTAL_LABELS[i]) === 0) return true;
+    return / total$/.test(t); // "GHN Bulky Total"
+  }
+  if (kind === "pickup") return t.indexOf("pickup") === 0 || t === "pu";
+  if (kind === "dropoff") return t.indexOf("dropoff") === 0 || t === "do";
+  if (kind === "assigned") return t.indexOf("assigned") === 0;
+  return false;
+}
 
 /* ======================================================================= */
 /* Hàm bóc — JavaScript thuần                                               */
@@ -54,7 +68,7 @@ function fcBandOf(scope, sheetName, fileName) {
     if (t.indexOf("10-15") >= 0) return "<15kg";
     if (t.indexOf("15kg+") >= 0 || t.indexOf("15kgs+") >= 0 || t.indexOf(">15kg") >= 0 || t.indexOf("15kg_") >= 0) return ">=15kg";
   }
-  return null;
+  return "total";
 }
 
 function fcIsDate(v) {
@@ -81,22 +95,19 @@ function fcParseSheet(rows) {
     if (c.length > 5) { cols = c; dates = d; }
   }
   if (!cols) return null;
-  function labelled(names) {
+  function labelled(kind) {
     for (var r = 0; r < rows.length; r++) {
       for (var k = 0; k < Math.min(4, rows[r].length); k++) {
         var cell = rows[r][k];
         if (typeof cell !== "string") continue;
-        var t = cell.trim().toLowerCase();
-        for (var n = 0; n < names.length; n++) {
-          if (t.indexOf(names[n]) === 0) return cols.map(function (i) { return rows[r][i]; });
-        }
+        if (fcLabelIs_(cell.trim().toLowerCase(), kind)) return cols.map(function (i) { return rows[r][i]; });
       }
     }
     return null;
   }
-  var total = labelled(FC_TOTAL_LABELS);
+  var total = labelled("total");
   if (!total) return null;
-  var pickup = labelled(["pickup"]), dropoff = labelled(["dropoff"]), assigned = labelled(["assigned"]);
+  var pickup = labelled("pickup"), dropoff = labelled("dropoff"), assigned = labelled("assigned");
   var od = {}, asg = {};
   for (var j = 0; j < dates.length; j++) {
     var v = fcNum(total[j]);

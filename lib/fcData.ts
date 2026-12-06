@@ -54,14 +54,15 @@ function makeSet(rows: FcRow[], source: Omit<FcSource, "lastDate">): FcSet {
     else byDay.set(k, [r]);
   }
   const lastDate = rows.reduce<string | null>((a, r) => (a && a > r.date ? a : r.date), null);
+  const day: FcSet["day"] = (scope, date, kind) => {
+    const list = byDay.get(`${scope}|${kind}|${date}`);
+    if (!list?.length) return undefined;
+    const tot = list.find((r) => r.band === "total");
+    return tot ? tot.value : list.reduce((a, r) => a + r.value, 0);
+  };
   return {
     source: { ...source, lastDate },
-    day(scope, date, kind) {
-      const list = byDay.get(`${scope}|${kind}|${date}`);
-      if (!list?.length) return undefined;
-      const tot = list.find((r) => r.band === "total");
-      return tot ? tot.value : list.reduce((a, r) => a + r.value, 0);
-    },
+    day,
     month(scope, month, kind, opts = {}) {
       const list = rows.filter(
         (r) =>
@@ -71,7 +72,14 @@ function makeSet(rows: FcRow[], source: Omit<FcSource, "lastDate">): FcSet {
           (!opts.through || r.date <= opts.through) &&
           (opts.band ? r.band === opts.band : true),
       );
-      return list.length ? list.reduce((a, r) => a + r.value, 0) : undefined;
+      if (!list.length) return undefined;
+      if (opts.band) return list.reduce((a, r) => a + r.value, 0);
+      // Không chọn block: mỗi ngày lấy dòng "total" nếu có, không thì cộng các block
+      // (FC Bulky từ T12/2026 chỉ có tổng; trước đó tách 10–15kg / 15kg+).
+      const days = new Set(list.map((r) => r.date));
+      let sum = 0;
+      for (const d of days) sum += day(scope, d, kind) ?? 0;
+      return sum;
     },
   };
 }
