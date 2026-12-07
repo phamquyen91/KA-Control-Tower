@@ -55,7 +55,16 @@ export interface ChannelBiz {
     /** Phần FC tháng đã qua tới ngày chốt — vạch "nhịp cần". */
     pace: number;
     perDay: number;
+    /** Số ngày đầu tháng đã có số (N) — kỳ so sánh MoM / YoY. */
+    days: number;
+    /** TB/ngày của N ngày đầu tháng trước (cùng kỳ). */
     prevPerDay: number | null;
+    /**
+     * Cách tính YoY: "same" = N ngày đầu cùng tháng năm trước (cùng kỳ, khi nguồn
+     * có số tuần năm trước — từ 2027); "month" = TB/ngày CẢ tháng năm trước (2025
+     * chỉ có số tháng nên chưa so cùng kỳ được).
+     */
+    yoyBasis: "same" | "month" | null;
   };
   ytd: { gtc: number; target: number | null; completion: number | null };
   /** Theo `weeks` của payload. */
@@ -194,6 +203,22 @@ function buildChannel(
     }, 0);
   };
 
+  /** GTTC của N ngày đầu tháng `mo` (cộng theo khối, khối cắt ngang thì lấy theo tỷ lệ ngày). */
+  const samePeriod = (mo: string, n: number) => {
+    const rows = pick("gtc", "ALL").filter((r) => rules.monthOf(r.week) === mo);
+    if (!rows.length) return null;
+    const byBucket = sumBy(rows, (r) => r.week, (r) => r.vol);
+    let left = n,
+      total = 0;
+    for (const b of [...byBucket.keys()].sort()) {
+      if (left <= 0) break;
+      const span = (Date.parse(`${rules.endOf(b)}T00:00:00Z`) - Date.parse(`${b}T00:00:00Z`)) / 864e5 + 1;
+      total += byBucket.get(b)! * Math.min(1, left / span);
+      left -= span;
+    }
+    return total || null;
+  };
+
   const mCreated = byMonth(pick("created", "ALL"));
   const mGtc = byMonth(pick("gtc", "ALL"));
 
@@ -240,9 +265,17 @@ function buildChannel(
   const year = curMonth.slice(0, 4);
   const all12 = Array.from({ length: 12 }, (_, i) => `${year}-${String(i + 1).padStart(2, "0")}`);
   const gNow = mGtc[cur];
-  const perDay = gNow / Math.max(1, daysCovered(curMonth));
-  const prevPerDay = prevMonth ? mGtc[cur - 1] / Math.max(1, daysCovered(prevMonth)) : null;
+  const days = daysCovered(curMonth);
+  const perDay = gNow / Math.max(1, days);
+  // MoM / YoY so CÙNG KỲ: N ngày đầu tháng này với N ngày đầu tháng so sánh, không
+  // so với TB/ngày cả tháng (tháng trước có ngày campaign kéo TB lên, so vậy ra
+  // "giảm" giả). Khối nào chỉ phủ một phần N ngày thì lấy theo tỷ lệ số ngày.
+  const prevSame = prevMonth ? samePeriod(prevMonth, days) : null;
+  const prevPerDay = prevSame ? prevSame / days : null;
+  const lySame = samePeriod(lastYear(curMonth), days);
   const ly = gHist[lastYear(curMonth)];
+  const yoyBasis = lySame ? "same" : ly ? "month" : null;
+  const lyPerDay = lySame ? lySame / days : ly ? ly / daysInMonth(lastYear(curMonth)) : null;
 
   // Nhịp cần: phần FC (Pickup + Dropoff, hình dạng ngày) đã qua tới ngày chốt;
   // không có FC thì theo tỷ lệ ngày lịch.
@@ -268,12 +301,14 @@ function buildChannel(
     mtd: {
       gtc: gNow,
       mom: prevPerDay ? perDay / prevPerDay - 1 : null,
-      yoy: ly ? perDay / (ly / daysInMonth(lastYear(curMonth))) - 1 : null,
+      yoy: lyPerDay ? perDay / lyPerDay - 1 : null,
       aop: aopNow,
       completion: aopNow ? gNow / aopNow : null,
       pace,
       perDay,
+      days,
       prevPerDay,
+      yoyBasis,
     },
     ytd: { gtc: ytdGtc, target: ytdTarget || null, completion: ytdTarget ? ytdGtc / ytdTarget : null },
     wCreated: wk("created"),
@@ -325,4 +360,4 @@ async function build(): Promise<BizV2Payload> {
 }
 
 /** Payload đã gộp sẵn, cache 1 giờ: dựng lại từ ~35 nghìn dòng mỗi request thì phí. */
-export const buildBizV2Payload = unstable_cache(build, ["biz-v2.6"], { revalidate: 3600, tags: ["sheet"] });
+export const buildBizV2Payload = unstable_cache(build, ["biz-v2.7"], { revalidate: 3600, tags: ["sheet"] });

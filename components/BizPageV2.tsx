@@ -167,11 +167,14 @@ function Overview({ ch, c, cur, dataThrough }: { ch: Channel; c: ChannelBiz; cur
         <span>
           YoY<b className={trend(m.yoy)}>{arrow(m.yoy) + SP(m.yoy)}</b>
         </span>
-        <span className={s.fine}>so theo TB/ngày</span>
+        <span className={s.fine}>
+          so {m.days} ngày đầu {mLbl(prev)}
+          {m.yoyBasis === "month" ? ` · YoY so TB/ngày cả ${mLbl(cur)}/${Number(cur.slice(0, 4)) - 1}` : m.yoyBasis === "same" ? " và cùng kỳ năm trước" : ""}
+        </span>
       </div>
       <div className={s.slot}>
         <span>
-          Sản lượng TB/ngày {mLbl(cur)}: <b>{N(m.perDay)}</b> ({mLbl(prev)}: {N(m.prevPerDay)})
+          TB/ngày {m.days} ngày đầu {mLbl(cur)}: <b>{N(m.perDay)}</b> ({mLbl(prev)} cùng kỳ: {N(m.prevPerDay)})
         </span>
       </div>
       <div className={s.block}>
