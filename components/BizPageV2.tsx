@@ -160,21 +160,22 @@ function Overview({ ch, c, cur, dataThrough }: { ch: Channel; c: ChannelBiz; cur
           <span className={s.fine}>{CH_LABEL[ch]} chưa có AOP tháng {mLbl(cur)}.</span>
         </>
       )}
-      <div className={s.rowWrap}>
+      <div
+        className={s.rowWrap}
+        title={
+          `MoM so ${m.days} ngày đầu ${mLbl(prev)}` +
+          (m.yoyBasis === "month"
+            ? ` · YoY so TB/ngày cả ${mLbl(cur)}/${Number(cur.slice(0, 4)) - 1}`
+            : m.yoyBasis === "same"
+              ? " · YoY so cùng kỳ năm trước"
+              : "")
+        }
+      >
         <span>
           MoM<b className={trend(m.mom)}>{arrow(m.mom) + SP(m.mom)}</b>
         </span>
         <span>
           YoY<b className={trend(m.yoy)}>{arrow(m.yoy) + SP(m.yoy)}</b>
-        </span>
-        <span className={s.fine}>
-          so {m.days} ngày đầu {mLbl(prev)}
-          {m.yoyBasis === "month" ? ` · YoY so TB/ngày cả ${mLbl(cur)}/${Number(cur.slice(0, 4)) - 1}` : m.yoyBasis === "same" ? " và cùng kỳ năm trước" : ""}
-        </span>
-      </div>
-      <div className={s.slot}>
-        <span>
-          TB/ngày {m.days} ngày đầu {mLbl(cur)}: <b>{N(m.perDay)}</b> ({mLbl(prev)} cùng kỳ: {N(m.prevPerDay)})
         </span>
       </div>
       <div className={s.block}>
@@ -258,10 +259,6 @@ function WeekBlock({ ch, c, p }: { ch: Channel; c: ChannelBiz; p: BizV2Payload }
         {item("Đơn theo ngày hẹn lấy (Order date)", c.wOrder, ch === "SPR" ? undefined : c.wFcOrder, "FC Pickup + Dropoff")}
         {item("Giao trả thành công (GTTC)", c.wGtc)}
       </div>
-      <p className={s.note}>
-        Nguồn BI hiện chỉ có số theo tuần nên khối này dùng tuần đủ gần nhất thay cho ngày N-1. Khi có file theo ngày sẽ đổi sang N-1 so cùng thứ
-        tuần trước.
-      </p>
     </>
   );
 }
