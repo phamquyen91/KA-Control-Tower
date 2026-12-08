@@ -154,7 +154,24 @@ export async function getAggData(): Promise<AggData> {
       metas.map((m) => String(m[key] ?? "").slice(0, 10)).filter(Boolean).sort()[0] ?? "";
     // Cả bộ chỉ chốt tới ngày của nguồn CHẬM nhất, và tính là đọc lúc nguồn cũ nhất được gộp.
     const asOf = earliest("refreshed_at");
-    const through = metas.map((m) => (m.data_through ? isoCell(m.data_through) : "")).filter(Boolean).sort()[0];
+    // data_through do Apps Script suy từ giờ sửa file BI − 1 ngày. Giờ sửa có thể
+    // nhảy mà không có số mới (vd script của BI ghi log ABORT mỗi sáng), nên chặn
+    // trên bằng ngày cuối của khối cuối: Chủ nhật của tuần, hoặc cuối tháng nếu
+    // BI tách tuần ở ngày 01.
+    const bucketEnd = (b: string) => {
+      const d = new Date(`${b}T00:00:00Z`);
+      const sun = new Date(d.getTime() + ((7 - d.getUTCDay()) % 7) * 864e5);
+      const eom = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0));
+      return (sun < eom ? sun : eom).toISOString().slice(0, 10);
+    };
+    const through = [created, orderdate, gtc]
+      .flatMap((x) => [
+        x.meta.data_through ? isoCell(x.meta.data_through) : "",
+        x.meta.last_week ? bucketEnd(isoCell(x.meta.last_week)) : "",
+      ])
+      .concat(cp.meta.data_through ? [isoCell(cp.meta.data_through)] : [])
+      .filter(Boolean)
+      .sort()[0];
     return {
       vol: [created, orderdate, gtc].flatMap((x) => parseVol(x.rows, true)),
       cp: parseCp(cp.rows, true),

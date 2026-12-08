@@ -360,4 +360,4 @@ async function build(): Promise<BizV2Payload> {
 }
 
 /** Payload đã gộp sẵn, cache 1 giờ: dựng lại từ ~35 nghìn dòng mỗi request thì phí. */
-export const buildBizV2Payload = unstable_cache(build, ["biz-v2.7"], { revalidate: 3600, tags: ["sheet"] });
+export const buildBizV2Payload = unstable_cache(build, ["biz-v2.8"], { revalidate: 3600, tags: ["sheet"] });

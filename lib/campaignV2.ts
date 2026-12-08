@@ -137,4 +137,4 @@ async function build(): Promise<CampaignV2Payload> {
   };
 }
 
-export const buildCampaignV2Payload = unstable_cache(build, ["campaign-v2.4"], { revalidate: 3600, tags: ["sheet"] });
+export const buildCampaignV2Payload = unstable_cache(build, ["campaign-v2.5"], { revalidate: 3600, tags: ["sheet"] });
