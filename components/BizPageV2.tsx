@@ -45,7 +45,6 @@ const addDays = (d: string, n: number) => {
 };
 /** 13 tháng kết thúc ở tháng `last` (gồm cả tháng đó). */
 const prevYear = (m: string) => `${Number(m.slice(0, 4)) - 1}${m.slice(4)}`;
-const daysIn = (m: string) => new Date(Date.UTC(+m.slice(0, 4), mNum(m), 0)).getUTCDate();
 const last13 = (last: string) =>
   Array.from({ length: 13 }, (_, i) => {
     const d = new Date(Date.UTC(+last.slice(0, 4), mNum(last) - 1 - (12 - i), 1));
@@ -160,24 +159,16 @@ function Overview({ ch, c, cur, dataThrough }: { ch: Channel; c: ChannelBiz; cur
           <span className={s.fine}>{CH_LABEL[ch]} chưa có AOP tháng {mLbl(cur)}.</span>
         </>
       )}
-      <div
-        className={s.rowWrap}
-        title={
-          `MoM so ${m.days} ngày đầu ${mLbl(prev)}` +
-          (m.yoyBasis === "month"
-            ? ` · YoY so TB/ngày cả ${mLbl(cur)}/${Number(cur.slice(0, 4)) - 1}`
-            : m.yoyBasis === "same"
-              ? " · YoY so cùng kỳ năm trước"
-              : "")
-        }
-      >
-        <span>
-          MoM<b className={trend(m.mom)}>{arrow(m.mom) + SP(m.mom)}</b>
-        </span>
-        <span>
-          YoY<b className={trend(m.yoy)}>{arrow(m.yoy) + SP(m.yoy)}</b>
-        </span>
-      </div>
+      {m.monthDone && (
+        <div className={s.rowWrap} title={`${mLbl(cur)} trọn tháng so ${mLbl(prev)} trọn tháng và ${mLbl(cur)}/${Number(cur.slice(0, 4)) - 1}`}>
+          <span>
+            MoM<b className={trend(m.mom)}>{arrow(m.mom) + SP(m.mom)}</b>
+          </span>
+          <span>
+            YoY<b className={trend(m.yoy)}>{arrow(m.yoy) + SP(m.yoy)}</b>
+          </span>
+        </div>
+      )}
       <div className={s.block}>
         <div className={s.row}>
           <span className={s.lbl}>GTTC YTD {cur.slice(0, 4)}</span>
@@ -357,13 +348,12 @@ function TimeBlock({ ch, c, p }: { ch: Channel; c: ChannelBiz; p: BizV2Payload }
     });
     const target = isGtc ? aop : fc;
     const pct = vals.map((v, j) => ratio(v, target[j]));
-    // YoY tháng đang chạy so theo TB/ngày (cùng cách với thẻ tổng quan), các tháng đủ so tổng tháng.
     const yoy = vals.map((v, j) => {
       const b = yoyBase[j];
       if (v == null || !b) return null;
-      if (ms[j] !== curM) return v / b - 1;
-      const elapsed = Number(p.dataThrough.slice(8, 10));
-      return v / elapsed / (b / daysIn(prevYear(curM))) - 1;
+      // Tháng đang chạy dở không so YoY (chỉ so tháng trọn).
+      if (ms[j] === curM && !c.mtd.monthDone) return null;
+      return v / b - 1;
     });
     const hasYoy = yoyBase.some((x) => x != null);
     const hasRev = aopR.some((v, j) => v != null && v !== aop[j]);
@@ -374,7 +364,7 @@ function TimeBlock({ ch, c, p }: { ch: Channel; c: ChannelBiz; p: BizV2Payload }
         title={isGtc ? "GTTC theo tháng · 13 tháng" : "Đơn tạo theo tháng so FC · 13 tháng"}
         note={
           isGtc
-            ? `${mLbl(curM)} đang chạy (cột nhạt): % AOP so trọn tháng nên còn thấp; YoY so theo TB/ngày.`
+            ? `${mLbl(curM)} đang chạy (cột nhạt): % AOP so trọn tháng nên còn thấp; YoY hiện khi chốt đủ tháng.`
             : `Tháng đang chạy so FC luỹ kế tới ${dLbl(p.dataThrough)}.${hasYoy ? "" : " Đơn tạo chỉ có từ T1/2026 nên YoY tự hiện từ T1/2027."}`
         }
         legend={
