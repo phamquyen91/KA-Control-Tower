@@ -3,7 +3,7 @@
 import { useState, type ReactNode } from "react";
 import type { Breakdown, CampaignCh, CampaignV2Payload, Rate } from "@/lib/campaignV2";
 import s from "./dash/Dash.module.css";
-import { COLORS, Card, ColumnChart, LineChart, N, P, PP, Pill, SP, ShareCell, Swatch, Table, fcColor, sum } from "./dash/ui";
+import { COLORS, Card, ColumnChart, ExportCtx, LineChart, N, P, PP, Pill, SP, ShareCell, Swatch, Table, fcColor, sum, type Raw } from "./dash/ui";
 import { gateFor, useApi } from "./dash/useApi";
 
 // Page "Campaign Shopee" — dựng theo mock-up v3, số từ /api/campaign (campaignV2).
@@ -93,10 +93,18 @@ function Campaign({ p }: { p: CampaignV2Payload }) {
         </nav>
       </div>
 
-      <Volume key={`v${ch}`} c={c} p={p} i={sel} j={cmp} />
-      <Ops key={`o${ch}`} c={c} p={p} i={sel} />
-      <Zoom c={c} p={p} i={sel} j={cmp} />
-      <Teams c={c} p={p} i={sel} />
+      <ExportCtx
+        value={{
+          prefix: `Campaign-${ch}`,
+          through: p.dataThrough,
+          info: [["Kênh", CH_LABEL[ch]], ["Số chốt tới", p.dataThrough], ["Ngày thường", "Bình quân 7 ngày trước kỳ"], ["Nguồn", "File BI CP OPR ODR; FC tháng trên Drive"]],
+        }}
+      >
+        <Volume key={`v${ch}`} c={c} p={p} i={sel} j={cmp} />
+        <Ops key={`o${ch}`} c={c} p={p} i={sel} />
+        <Zoom c={c} p={p} i={sel} j={cmp} />
+        <Teams c={c} p={p} i={sel} />
+      </ExportCtx>
 
       <div className={s.foot}>
         <b>Cách tính và nguồn</b>
@@ -319,6 +327,10 @@ function Volume({ c, p, i, j }: { c: CampaignCh; p: CampaignV2Payload; i: number
               })}
             />
           )}
+          raw={() => ({
+            cols: [["Kỳ", "text"], ["Ngày D (ngày)", "date"], ["Đơn tạo D", "int"], ["FC Assigned D", "int"], ["% FC D", "pct"], ["Đơn tạo D+1", "int"], ["FC Assigned D+1", "int"], ["% FC D+1", "pct"], ["Ngày thường", "int"], ["YoY D", "pct"]],
+            rows: p.periods.map((x, k) => [x, p.d0[k], c.vol.D0[k], c.fc.D0[k], pctD[k], c.vol.D1[k], c.fc.D1[k], pctD1[k], c.vol.base[k], yoy[k]]),
+          })}
           table={() => (
             <Table
               head={["Kỳ", "Ngày D", "FC D", "% FC", "D+1", "FC D+1", "% FC", "Ngày thường", "D × ngày thường", ...(hasYoy ? ["YoY D"] : [])]}
@@ -339,10 +351,23 @@ function Volume({ c, p, i, j }: { c: CampaignCh; p: CampaignV2Payload; i: number
         />
       </div>
       <div className={s.grid2}>
-        <Card title={`Sản lượng theo sale channel · ${p.periods[i]}`} note={`Theo loại seller; cột cuối so ngày D của ${p.periods[j]}.`} table={() => <SellerVol bd={c.volSeller} i={i} j={j} />} />
+        <Card title={`Sản lượng theo sale channel · ${p.periods[i]}`} note={`Theo loại seller; cột cuối so ngày D của ${p.periods[j]}.`} raw={() => {
+            const bd = c.volSeller;
+            return {
+              cols: [["Kỳ", "text"], ["Seller", "text"], ["Đơn tạo D", "int"], ["Tỷ trọng D", "pct"], ["Đơn tạo D+1", "int"], ["Tỷ trọng D+1", "pct"], ["Ngày thường", "int"], [`Đơn tạo D ${p.periods[j]}`, "int"]],
+              rows: bd.keys.map((k, q) => [p.periods[i], SELLER_LABEL[k] ?? k, bd.D0[i][q], ratio(bd.D0[i][q], sum(bd.D0[i])), bd.D1[i][q], ratio(bd.D1[i][q], sum(bd.D1[i])), bd.base[i][q], bd.D0[j][q]]),
+            };
+          }} table={() => <SellerVol bd={c.volSeller} i={i} j={j} />} />
         <Card
           title={`Sản lượng theo địa bàn · ${p.periods[i]}`}
           note="Lấy = đơn tạo theo vùng lấy. Giao = đơn tới hạn giao (mẫu ODR) theo vùng giao."
+          raw={() => {
+            const { sorted, pv, dv, tp, tdl } = regionVol(c, i);
+            return {
+              cols: [["Kỳ", "text"], ["Vùng", "text"], ["Lấy D", "int"], ["Tỷ trọng lấy D", "pct"], ["Lấy D+1", "int"], ["Giao D", "int"], ["Tỷ trọng giao D", "pct"], ["Giao D+1", "int"]],
+              rows: sorted.map((k) => [p.periods[i], k, pv("D0", k), ratio(pv("D0", k), tp), pv("D1", k), dv("D0", k), ratio(dv("D0", k), tdl), dv("D1", k)]),
+            };
+          }}
           table={() => <RegionVol c={c} i={i} />}
         />
       </div>
@@ -377,7 +402,7 @@ function SellerVol({ bd, i, j }: { bd: Breakdown<number>; i: number; j: number }
   );
 }
 
-function RegionVol({ c, i }: { c: CampaignCh; i: number }) {
+function regionVol(c: CampaignCh, i: number) {
   const pick = c.volRegion;
   const deli = c.odr.region;
   const keys = [...new Set([...pick.keys, ...deli.keys])].filter((k) => k !== "?");
@@ -392,6 +417,11 @@ function RegionVol({ c, i }: { c: CampaignCh; i: number }) {
   const tp = sum(keys.map((k) => pv("D0", k))),
     tdl = sum(keys.map((k) => dv("D0", k)));
   const sorted = keys.sort((a, b) => pv("D0", b) - pv("D0", a));
+  return { sorted, pv, dv, tp, tdl };
+}
+
+function RegionVol({ c, i }: { c: CampaignCh; i: number }) {
+  const { sorted, pv, dv, tp, tdl } = regionVol(c, i);
   return (
     <Table
       groups={[
@@ -412,6 +442,15 @@ function RegionVol({ c, i }: { c: CampaignCh; i: number }) {
     />
   );
 }
+
+/* ------------------------------ Dữ liệu tỷ lệ cho Excel ------------------------------ */
+
+// Xuất cả tử số và mẫu số để người dùng tự cộng lại tỷ lệ được.
+const rateCells = (r: Rate | null | undefined) => [r?.ok, r?.n, rt(r)];
+const RATE_COLS = (dim: string): Raw["cols"] => [["Kỳ", "text"], ["Chỉ số", "text"], [dim, "text"], ["Ngày", "text"], ["Đúng hạn", "int"], ["Mẫu", "int"], ["Tỷ lệ", "pct"]];
+const DAYS = [["D0", "D"], ["D1", "D+1"], ["base", "Ngày thường"]] as const;
+const rateRows = (period: string, metric: "opr" | "odr", key: string, of: (d: "D0" | "D1" | "base") => Rate | null | undefined) =>
+  DAYS.map(([d, label]) => [period, metric.toUpperCase(), key, label, ...rateCells(of(d))]);
 
 /* ------------------------------ Vận hành ------------------------------ */
 
@@ -461,6 +500,10 @@ function Ops({ c, p, i }: { c: CampaignCh; p: CampaignV2Payload; i: number }) {
             })}
           />
         )}
+        raw={() => ({
+          cols: [["Kỳ", "text"], ["Ngày D (ngày)", "date"], ["Trạng thái", "text"], ...(["D", "D+1", "ngày thường"].flatMap((d) => [[`Đúng hạn ${d}`, "int"], [`Mẫu ${d}`, "int"], [`${name} ${d}`, "pct"]]) as Raw["cols"])],
+          rows: p.periods.map((x, k) => [x, p.d0[k], p.settled[k] ? "Đã chốt" : "Chưa chốt", ...(["D0", "D1", "base"] as const).flatMap((d) => rateCells(m.all[d][k]))]),
+        })}
         table={() => (
           <Table
             head={["Kỳ", "Ngày D", "Mẫu D", "D+1", "Mẫu D+1", "Ngày thường", "D − thường"]}
@@ -489,6 +532,13 @@ function Ops({ c, p, i }: { c: CampaignCh; p: CampaignV2Payload; i: number }) {
         <Card
           title={`D so với D+1 theo nhóm seller · ${p.periods[i]}`}
           note="Màu chữ: đỏ khi thấp hơn ngày thường của chính nhóm đó từ 2pp, vàng từ 1pp."
+          raw={() => ({
+            cols: RATE_COLS("Nhóm seller"),
+            rows: (["opr", "odr"] as const).flatMap((x) => [
+              ...rateRows(p.periods[i], x, "Overall", (d) => c[x].all[d][i]),
+              ...SELLERS.flatMap((k) => rateRows(p.periods[i], x, SELLER_LABEL[k], (d) => c[x].seller[d][i]?.[c[x].seller.keys.indexOf(k)])),
+            ]),
+          })}
           table={() => <SellerOps c={c} i={i} />}
         />
       </div>
@@ -548,6 +598,10 @@ function Zoom({ c, p, i, j }: { c: CampaignCh; p: CampaignV2Payload; i: number; 
         key={reg}
         title={`${reg} · ${p.periods[i]}`}
         note={`Lấy theo vùng lấy, giao theo vùng giao. Cột cuối là ngày D của ${p.periods[j]}.`}
+        raw={() => ({
+          cols: [["Kỳ", "text"], ["Vùng", "text"], ["Ngày", "text"], ["Đơn tạo (lấy)", "int"], ["OPR đúng hạn", "int"], ["OPR mẫu", "int"], ["OPR", "pct"], ["ODR đúng hạn", "int"], ["Đơn tới hạn giao", "int"], ["ODR", "pct"]],
+          rows: [...new Set([i, j])].flatMap((k) => DAYS.map(([d, label]) => [p.periods[k], reg, label, vol(d, k), ...rateCells(opr(d, k)), ...rateCells(odr(d, k))])),
+        })}
         table={() => (
           <Table
             head={["Chỉ số", "Ngày D", "D+1", "Ngày thường", `${short(p.periods[j])} D`]}
@@ -573,6 +627,10 @@ function Zoom({ c, p, i, j }: { c: CampaignCh; p: CampaignV2Payload; i: number; 
 /* ------------------------------ Đội vận hành ------------------------------ */
 
 function Teams({ c, p, i }: { c: CampaignCh; p: CampaignV2Payload; i: number }) {
+  const whRaw = (x: "opr" | "odr"): Raw => {
+    const bd = c[x].wh;
+    return { cols: RATE_COLS("Đội"), rows: bd.keys.flatMap((k, q) => (k === "?" ? [] : rateRows(p.periods[i], x, k, (d) => bd[d][i][q]))) };
+  };
   const tbl = (bd: Breakdown<Rate | null>) => (
     <Table
       groups={[
@@ -607,8 +665,8 @@ function Teams({ c, p, i }: { c: CampaignCh; p: CampaignV2Payload; i: number }) 
     <>
       <Group id="doi" title="Chất lượng theo đội vận hành" sub={p.periods[i]} />
       <div className={s.grid2}>
-        <Card title="Đội lấy hàng — OPR" note="Theo loại kho lấy (pick_wh_type)." table={() => tbl(c.opr.wh)} />
-        <Card title="Đội giao hàng — ODR" note="Theo loại kho giao (deli_wh_type)." table={() => tbl(c.odr.wh)} />
+        <Card title="Đội lấy hàng — OPR" note="Theo loại kho lấy (pick_wh_type)." raw={() => whRaw("opr")} table={() => tbl(c.opr.wh)} />
+        <Card title="Đội giao hàng — ODR" note="Theo loại kho giao (deli_wh_type)." raw={() => whRaw("odr")} table={() => tbl(c.odr.wh)} />
       </div>
     </>
   );

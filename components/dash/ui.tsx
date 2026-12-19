@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { downloadXlsx, fileSlug, type XCell, type XType } from "@/lib/xlsx";
 import s from "./Dash.module.css";
 
 // Bộ thành phần dùng chung cho page Tình hình kinh doanh và Campaign (mock-up v3).
@@ -22,8 +23,11 @@ export const SP = (v: number | null | undefined, d = 1) =>
 export const PP = (v: number | null | undefined, d = 1) =>
   v == null || !isFinite(v) ? "—" : `${v > 0 ? "+" : v < 0 ? "−" : ""}${Math.abs(v).toFixed(d).replace(".", ",")}pp`;
 export const DC = (v: number, d = 1) => v.toFixed(d).replace(".", ",");
+/** Số viết tắt: K = nghìn, M = triệu, B = tỷ. */
 export const C = (v: number) =>
-  v >= 1e6 ? `${DC(v / 1e6)}tr` : v >= 1e4 ? `${Math.round(v / 1e3)}k` : v >= 1e3 ? `${DC(v / 1e3).replace(",0", "")}k` : NF.format(Math.round(v));
+  v >= 1e9 ? `${DC(v / 1e9)}B` : v >= 1e6 ? `${DC(v / 1e6)}M` : v >= 1e4 ? `${Math.round(v / 1e3)}K` : v >= 1e3 ? `${DC(v / 1e3).replace(",0", "")}K` : NF.format(Math.round(v));
+/** Như `C` nhưng triệu / tỷ giữ 2 số lẻ — cho dòng sản lượng dưới biểu đồ. */
+export const C2 = (v: number) => (v >= 1e9 ? `${DC(v / 1e9, 2)}B` : v >= 999_500 ? `${DC(v / 1e6, 2)}M` : C(v));
 export const trend = (v: number | null | undefined) => (v == null || Math.abs(v) < 0.0005 ? s.flat : v > 0 ? s.up : s.down);
 export const arrow = (v: number | null | undefined) => (v == null || Math.abs(v) < 0.0005 ? "" : v > 0 ? "▲ " : "▼ ");
 /** Màu chữ cho % hoàn thành mục tiêu. */
@@ -134,7 +138,42 @@ export function LegendToggle({ items, state }: { items: { name: string; color: s
   );
 }
 
-/** Thẻ có nút Biểu đồ / Bảng. `table` không truyền thì chỉ có biểu đồ. */
+/** Số liệu gốc của một thẻ để xuất Excel: số chưa làm tròn, chưa định dạng. */
+export interface Raw {
+  cols: [string, XType][];
+  rows: XCell[][];
+}
+
+/** Phần chung của mọi file xuất từ page: tiền tố tên file và các dòng ở sheet "Thông tin". */
+export const ExportCtx = createContext<{ prefix: string; through: string; info: [string, string][] }>({ prefix: "", through: "", info: [] });
+
+function ExcelButton({ title, note, raw }: { title: string; note?: string; raw: () => Raw }) {
+  const { prefix, through, info } = useContext(ExportCtx);
+  const save = () => {
+    const { cols, rows } = raw();
+    downloadXlsx(`${[prefix, title, through].map(fileSlug).filter(Boolean).join("_")}.xlsx`, [
+      { name: "Data", cols: cols.map(([label, type]) => ({ label, type })), rows },
+      {
+        name: "Thông tin",
+        cols: [
+          { label: "Mục", type: "text" },
+          { label: "Nội dung", type: "text" },
+        ],
+        rows: [["Biểu đồ / bảng", title], ...info, ...(note ? [["Ghi chú", note]] : [])],
+      },
+    ]);
+  };
+  return (
+    <button type="button" className={s.xls} onClick={save} title="Tải số liệu của khối này về file Excel" aria-label={`Tải Excel: ${title}`}>
+      <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M6 1v6.5M3.2 4.9 6 7.7l2.8-2.8M1.2 10.8h9.6" />
+      </svg>
+      Excel
+    </button>
+  );
+}
+
+/** Thẻ có nút Biểu đồ / Bảng và nút tải Excel. `table` không truyền thì chỉ có biểu đồ. */
 export function Card({
   title,
   note,
@@ -142,15 +181,18 @@ export function Card({
   controls,
   chart,
   table,
+  raw,
   defaultTable = false,
   wide,
 }: {
-  title: ReactNode;
-  note?: ReactNode;
+  title: string;
+  note?: string;
   legend?: ReactNode;
   controls?: ReactNode;
   chart?: () => ReactNode;
   table?: () => ReactNode;
+  /** Bắt buộc, để không thẻ nào thiếu nút tải Excel. */
+  raw: () => Raw;
   defaultTable?: boolean;
   wide?: boolean;
 }) {
@@ -172,6 +214,7 @@ export function Card({
               ]}
             />
           )}
+          <ExcelButton title={title} note={note} raw={raw} />
         </div>
       </div>
       {note && <p className={s.note}>{note}</p>}

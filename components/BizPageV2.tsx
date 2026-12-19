@@ -5,10 +5,12 @@ import type { BizV2Payload, ChannelBiz } from "@/lib/bizV2";
 import type { Channel } from "@/lib/aggData";
 import s from "./dash/Dash.module.css";
 import {
+  C2,
   COLORS,
   Card,
   ColumnChart,
   Empty,
+  ExportCtx,
   LegendToggle,
   Meter,
   N,
@@ -19,6 +21,7 @@ import {
   ShareCell,
   Swatch,
   Table,
+  type Raw,
   arrow,
   fcColor,
   okColor,
@@ -106,14 +109,25 @@ function Biz({ p }: { p: BizV2Payload }) {
         </nav>
       </div>
 
-      <WeekBlock key={`w${ch}`} ch={ch} c={c} p={p} />
-
-
-      <TimeBlock key={`t${ch}`} ch={ch} c={c} p={p} />
-      <GeoBlock key={`g${ch}`} c={c} p={p} />
-      <WeightBlock key={`k${ch}`} ch={ch} c={c} p={p} />
-      <LaneBlock key={`l${ch}`} c={c} p={p} />
-      {ch !== "SPE" && <TeamBlock key={`d${ch}`} c={c} p={p} />}
+      <ExportCtx
+        value={{
+          prefix: `Kinh-doanh-${ch}`,
+          through: p.dataThrough,
+          info: [
+            ["Kênh", CH_LABEL[ch]],
+            ["Số chốt tới", p.dataThrough],
+            ["Số tháng", p.monthExact ? "Chính xác theo ranh giới tháng" : "Quy từ tuần, gần đúng"],
+            ["Nguồn", "File BI (created, orderdate, GTTC); FC và AOP trên Drive; GTTC 2025 từ file GTTC 2024-2026"],
+          ],
+        }}
+      >
+        <WeekBlock key={`w${ch}`} ch={ch} c={c} p={p} />
+        <TimeBlock key={`t${ch}`} ch={ch} c={c} p={p} />
+        <GeoBlock key={`g${ch}`} c={c} p={p} />
+        <WeightBlock key={`k${ch}`} ch={ch} c={c} p={p} />
+        <LaneBlock key={`l${ch}`} c={c} p={p} />
+        {ch !== "SPE" && <TeamBlock key={`d${ch}`} c={c} p={p} />}
+      </ExportCtx>
 
       <Foot p={p} />
     </div>
@@ -278,15 +292,16 @@ function TimeBlock({ ch, c, p }: { ch: Channel; c: ChannelBiz; p: BizV2Payload }
     const fcName = metric === "created" ? "FC Assigned" : "FC Pickup + Dropoff";
     // YoY tuần: cùng tuần năm trước = lùi 364 ngày (giữ đúng thứ Hai). Tự hiện khi nguồn có số năm trước.
     const lyIdx = idx.map((k) => p.weeks.indexOf(addDays(p.weeks[k], -364)));
-    const wYoy = idx.map((k, j) => (lyIdx[j] >= 0 && vals[lyIdx[j]] ? vals[k] / vals[lyIdx[j]] - 1 : null));
+    const wYoy = idx.map((k, j) => (k <= full && lyIdx[j] >= 0 && vals[lyIdx[j]] ? vals[k] / vals[lyIdx[j]] - 1 : null));
     const hasWYoy = wYoy.some((x) => x != null);
-    const wow = idx.map((k) => (k > 0 && vals[k - 1] ? vals[k] / vals[k - 1] - 1 : null));
+    // Tuần đang chạy dở không so WoW / YoY (chỉ so tuần trọn).
+    const wow = idx.map((k) => (k <= full && k > 0 && vals[k - 1] ? vals[k] / vals[k - 1] - 1 : null));
     const partial = idx.map((k, j) => (k > full ? j : -1)).filter((j) => j >= 0);
     body = (
       <Card
         wide
         title={`${metricName(metric)} theo tuần`}
-        note={`Tuần bắt đầu thứ Hai. ${partial.length ? "Cột gạch chéo = tuần chưa đủ 7 ngày tính tới ngày chốt. " : ""}WoW = so tuần trước${hasWYoy ? ", YoY = so cùng tuần năm trước" : "; YoY tuần tự hiện khi nguồn có số năm trước (từ 2027)"}.${fc ? ` ${fcName} tuần = cộng FC ngày.` : ""}`}
+        note={`Tuần bắt đầu thứ Hai. ${partial.length ? "Cột gạch chéo = tuần chưa đủ 7 ngày, chưa so WoW. " : ""}WoW = so tuần trước${hasWYoy ? ", YoY = so cùng tuần năm trước" : "; YoY tuần tự hiện khi nguồn có số năm trước (từ 2027)"}.${fc ? ` ${fcName} tuần = cộng FC ngày.` : ""}`}
         legend={
           <>
             <Swatch color={COLORS.blue} label={metricName(metric)} />
@@ -300,7 +315,10 @@ function TimeBlock({ ch, c, p }: { ch: Channel; c: ChannelBiz; p: BizV2Payload }
             targets={fc ? [{ values: fc, color: COLORS.orange }] : []}
             hatch={partial}
             every={span > 13 ? 2 : 1}
+            height={290}
+            minWidth={Math.max(520, idx.length * 40 + 70)}
             pctRows={[
+              volRow(v),
               { label: "WoW", cells: wow.map((x) => (x == null ? null : [SP(x, 0), x >= 0 ? "#2e7d32" : "#c62828"])) },
               ...(hasWYoy ? [{ label: "YoY", cells: wYoy.map((x) => (x == null ? null : [SP(x, 0), x >= 0 ? "#2e7d32" : "#c62828"])) as ([string, string] | null)[] }] : []),
               ...(fc ? [{ label: "% FC", cells: v.map((x, j) => (fc[j] ? [P(x / fc[j]!, 0), fcColor(x / fc[j]!)] : null)) as ([string, string] | null)[] }] : []),
@@ -316,6 +334,19 @@ function TimeBlock({ ch, c, p }: { ch: Channel; c: ChannelBiz; p: BizV2Payload }
             })}
           />
         )}
+        raw={() => ({
+          cols: [["Tuần từ", "date"], ["Tuần đến", "date"], ["Đủ 7 ngày", "text"], [metricName(metric), "int"], ["WoW", "pct"], ["Cùng tuần năm trước", "int"], ["YoY", "pct"], ...(fc ? ([[fcName, "int"], ["% FC", "pct"]] as Raw["cols"]) : [])],
+          rows: idx.map((k, j) => [
+            p.weeks[k],
+            addDays(p.weeks[k], 6),
+            partial.includes(j) ? "Chưa" : "Đủ",
+            v[j],
+            wow[j],
+            lyIdx[j] >= 0 ? vals[lyIdx[j]] : null,
+            wYoy[j],
+            ...(fc ? [fc[j], ratio(v[j], fc[j])] : []),
+          ]),
+        })}
         table={() => (
           <Table
             head={["Tuần", metricName(metric), "WoW", ...(hasWYoy ? ["YoY"] : []), ...(fc ? [fcName, "% FC"] : [])]}
@@ -396,7 +427,10 @@ function TimeBlock({ ch, c, p }: { ch: Channel; c: ChannelBiz; p: BizV2Payload }
                 : [{ values: fc, color: COLORS.orange }]
             }
             line={hasYoy ? { values: yoyBase, color: COLORS.grey } : undefined}
+            height={290}
+            minWidth={590}
             pctRows={[
+              volRow(vals),
               ...(pct.some((x) => x != null)
                 ? [{ label: isGtc ? "% AOP" : "% FC", cells: pct.map((x) => (x == null ? null : [P(x, 0), isGtc ? okColor(x) : fcColor(x)])) as ([string, string] | null)[] }]
                 : []),
@@ -413,6 +447,10 @@ function TimeBlock({ ch, c, p }: { ch: Channel; c: ChannelBiz; p: BizV2Payload }
             })}
           />
         )}
+        raw={() => ({
+          cols: [["Tháng", "month"], ["Trạng thái", "text"], [isGtc ? "GTTC" : "Đơn tạo", "int"], [isGtc ? "AOP" : "FC Assigned", "int"], [isGtc ? "% AOP" : "% FC", "pct"], ...(isGtc ? ([["AOP điều chỉnh", "int"]] as Raw["cols"]) : []), ["Cùng kỳ năm trước", "int"], ["YoY", "pct"]],
+          rows: ms.map((m, j) => [m, monthState(p, m), vals[j], target[j], pct[j], ...(isGtc ? [aopR[j]] : []), yoyBase[j], yoy[j]]),
+        })}
         table={() => (
           <Table
             head={["Tháng", isGtc ? "GTTC" : "Đơn tạo", isGtc ? "AOP" : "FC", isGtc ? "% AOP" : "% FC", ...(isGtc ? ["AOP đ/c"] : []), ...(hasYoy ? ["Cùng kỳ năm trước", "YoY"] : [])]}
@@ -471,6 +509,16 @@ function TimeBlock({ ch, c, p }: { ch: Channel; c: ChannelBiz; p: BizV2Payload }
   );
 }
 
+/** Dòng sản lượng tuyệt đối (K / M / B) ngay dưới tên kỳ. */
+const volRow = (vals: (number | null)[]) => ({
+  label: "Sản lượng",
+  cells: vals.map((v) => (v == null ? null : [C2(v), COLORS.ink])) as ([string, string] | null)[],
+});
+
+/** Tháng cuối chưa chốt đủ ngày thì ghi rõ trong file xuất để không bị hiểu là số cả tháng. */
+const monthState = (p: BizV2Payload, m: string) =>
+  m === p.dataThrough.slice(0, 7) && !p.ch.SPB.mtd.monthDone ? `Đang chạy, tới ${dLbl(p.dataThrough)}` : "Đủ tháng";
+
 const metricName = (m: Metric) => (m === "created" ? "Đơn tạo" : m === "order" ? "Order date" : "GTTC");
 
 /* ------------------------------ Địa bàn ------------------------------ */
@@ -494,14 +542,22 @@ function ShareTable({ p, grid, cols }: { p: BizV2Payload; grid: number[][]; cols
   );
 }
 
+/** Dạng dọc (mỗi dòng một tháng × một nhóm) để lọc / pivot ngay trong Excel. */
+function shareRaw(p: BizV2Payload, grid: number[][], cols: string[], dim: string, metric: string): Raw {
+  return {
+    cols: [["Tháng", "month"], ["Trạng thái", "text"], [dim, "text"], [metric, "int"], ["Tỷ trọng", "pct"]],
+    rows: monthsWithData(p, grid).flatMap(({ m, k }) => cols.map((c, j) => [m, monthState(p, m), c, grid[k][j], ratio(grid[k][j], sum(grid[k]))])),
+  };
+}
+
 function GeoBlock({ c, p }: { c: ChannelBiz; p: BizV2Payload }) {
   const cols = ["HN", "HCM", "Tỉnh"];
   return (
     <>
       <Group id="diaban" title="Sản lượng theo địa bàn" sub="HN = Hà Nội · HCM = HCM mới (gồm Bình Dương, Vũng Tàu) · Tỉnh = còn lại" />
       <div className={s.grid1}>
-        <Card title="Lấy hàng — đơn tạo theo vùng lấy" table={() => <ShareTable p={p} grid={c.geoPick} cols={cols} />} />
-        <Card title="Giao hàng — GTTC theo vùng giao" table={() => <ShareTable p={p} grid={c.geoDeli} cols={cols} />} />
+        <Card title="Lấy hàng — đơn tạo theo vùng lấy" raw={() => shareRaw(p, c.geoPick, cols, "Vùng lấy", "Đơn tạo")} table={() => <ShareTable p={p} grid={c.geoPick} cols={cols} />} />
+        <Card title="Giao hàng — GTTC theo vùng giao" raw={() => shareRaw(p, c.geoDeli, cols, "Vùng giao", "GTTC")} table={() => <ShareTable p={p} grid={c.geoDeli} cols={cols} />} />
       </div>
     </>
   );
@@ -553,6 +609,10 @@ function WeightBlock({ ch, c, p }: { ch: Channel; c: ChannelBiz; p: BizV2Payload
                   })}
                 />
               )}
+              raw={() => ({
+                cols: [["Tháng", "month"], ["Trạng thái", "text"], ["Nhóm khối lượng", "text"], ["GTTC", "int"], ["AOP", "int"], ["% AOP", "pct"]],
+                rows: rows.map(({ m }, j) => [m, monthState(p, m), band, vals[j], aop[j], pct[j]]),
+              })}
               table={() => (
                 <Table
                   head={["Tháng", "GTTC", "AOP", "% AOP"]}
@@ -566,6 +626,10 @@ function WeightBlock({ ch, c, p }: { ch: Channel; c: ChannelBiz; p: BizV2Payload
           wide
           title="GTTC theo khối lượng"
           note="Số đơn GTTC, tấn và kg/đơn của từng nhóm — từ file GTTC (weight_tan)."
+          raw={() => ({
+            cols: [["Tháng", "month"], ["Trạng thái", "text"], ["Nhóm khối lượng", "text"], ["Đơn GTTC", "int"], ["Tấn", "dec"], ["kg/đơn", "dec"]],
+            rows: rows.flatMap(({ m, k }) => W.bands.map((x, j) => [m, monthState(p, m), x, W.gtcWk[k][j], W.tan[k][j], kg(k, j)])),
+          })}
           table={() => (
             <Table
               groups={[{ label: "", span: 1 }, ...W.bands.map((x) => ({ label: x, span: 3 }))]}
@@ -600,6 +664,7 @@ function LaneBlock({ c, p }: { c: ChannelBiz; p: BizV2Payload }) {
           note={`Cao cột = số đơn tạo, % = tỷ trọng trên tổng các lane. Bấm tên lane để ẩn / hiện. ${mLbl(p.months[cur])} đang chạy (cột nhạt).`}
           legend={<LegendToggle items={items} state={legend} />}
           chart={() => <StackChart labels={labels} data={rows.map(({ k }) => c.lane.rows[k])} items={items} hidden={legend.hidden} fade={rows.findIndex(({ k }) => k === cur)} connect />}
+          raw={() => shareRaw(p, c.lane.rows, lanes, "Lane", "Đơn tạo")}
           table={() => <ShareTable p={p} grid={c.lane.rows} cols={lanes} />}
         />
       </div>
@@ -689,6 +754,7 @@ function TeamBlock({ c, p }: { c: ChannelBiz; p: BizV2Payload }) {
           }
           legend={<LegendToggle items={items} state={legend} />}
           chart={() => <StackChart labels={labels} data={rows.map(({ k }) => grid[k])} items={items} hidden={legend.hidden} fade={rows.findIndex(({ k }) => k === cur)} />}
+          raw={() => shareRaw(p, grid, teams, "Đội lấy hàng", "Đơn tạo")}
           table={() => <ShareTable p={p} grid={grid} cols={teams} />}
         />
       </div>
