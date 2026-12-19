@@ -22,6 +22,11 @@
 .legend span { display: inline-flex; gap: 6px; align-items: center; }
 .sw { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
 .swLine { width: 16px; height: 0; border-top: 2px solid; display: inline-block; }
+.lgBtn { display: inline-flex; gap: 6px; align-items: center; border: 0; background: none; padding: 3px 6px; margin: -3px -6px; border-radius: 6px; font: inherit; color: var(--text-2); cursor: pointer; }
+.lgBtn:hover { background: var(--bg); }
+.lgBtn[aria-pressed="false"] { color: var(--text-3); text-decoration: line-through; }
+.lgBtn[aria-pressed="false"] .sw { opacity: 0.25; }
+.lgReset { border: 0; background: none; padding: 0; font: inherit; font-weight: 600; color: var(--blue); text-decoration: underline; cursor: pointer; }
 .scroll { overflow-x: auto; }
 
 .ch { font-size: 14px; font-weight: 700; color: var(--text); }
@@ -83,7 +88,7 @@
 .pc { font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .pcLbl { font-size: 11px; font-weight: 500; fill: var(--text-3); }
 .cap { font-size: 11px; font-weight: 700; fill: var(--text); }
-.inArea { fill: #fff; font-weight: 700; font-size: 13px; }
+.inBar { font-size: 11px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .hit { fill: transparent; outline: none; cursor: pointer; }
 .hit:hover, .hit:focus { fill: rgba(14, 65, 116, 0.07); }
 .tip { position: fixed; z-index: 50; pointer-events: none; background: #fff; border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.13); padding: 8px 11px; font-size: 12px; min-width: 160px; }

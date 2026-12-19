@@ -5,11 +5,11 @@ import type { BizV2Payload, ChannelBiz } from "@/lib/bizV2";
 import type { Channel } from "@/lib/aggData";
 import s from "./dash/Dash.module.css";
 import {
-  AreaShare,
   COLORS,
   Card,
   ColumnChart,
   Empty,
+  LegendToggle,
   Meter,
   N,
   P,
@@ -24,6 +24,7 @@ import {
   okColor,
   sum,
   trend,
+  useHidden,
 } from "./dash/ui";
 import { gateFor, useApi } from "./dash/useApi";
 
@@ -500,7 +501,7 @@ function GeoBlock({ c, p }: { c: ChannelBiz; p: BizV2Payload }) {
       <Group id="diaban" title="Sản lượng theo địa bàn" sub="HN = Hà Nội · HCM = HCM mới (gồm Bình Dương, Vũng Tàu) · Tỉnh = còn lại" />
       <div className={s.grid1}>
         <Card title="Lấy hàng — đơn tạo theo vùng lấy" table={() => <ShareTable p={p} grid={c.geoPick} cols={cols} />} />
-        <Card title="Giao hàng — GTTC theo vùng giao" note="Nguồn BI chỉ có từ 29/12/2025 nên chưa đủ 13 tháng." table={() => <ShareTable p={p} grid={c.geoDeli} cols={cols} />} />
+        <Card title="Giao hàng — GTTC theo vùng giao" table={() => <ShareTable p={p} grid={c.geoDeli} cols={cols} />} />
       </div>
     </>
   );
@@ -509,56 +510,60 @@ function GeoBlock({ c, p }: { c: ChannelBiz; p: BizV2Payload }) {
 /* ------------------------------ Khối lượng ------------------------------ */
 
 function WeightBlock({ ch, c, p }: { ch: Channel; c: ChannelBiz; p: BizV2Payload }) {
-  const [b, setB] = useState(0);
   const W = c.weight;
   const rows = p.months.map((m, k) => ({ m, k })).filter(({ k }) => sum(W.gtc[k] ?? []) > 0);
   const hasAop = W.aop.some((r) => r.some((v) => v != null));
   const labels = rows.map(({ m }) => mLblY(m));
-  const vals = rows.map(({ k }) => W.gtc[k][b]);
-  const aop = rows.map(({ k }) => W.aop[k][b]);
-  const pct = vals.map((v, j) => ratio(v, aop[j]));
   const cur = p.months.length - 1;
   const kg = (k: number, j: number) => (W.gtcWk[k][j] ? (W.tan[k][j] * 1000) / W.gtcWk[k][j] : null);
   return (
     <>
       <Group id="khoiluong" title="Sản lượng theo nhóm khối lượng" sub={ch === "SPB" ? "Bulky: 10–15kg và 15kg++" : "<15kg và ≥15kg"} />
       <div className={s.grid2}>
-        <Card
-          title={`GTTC nhóm ${W.bands[b]}${hasAop ? " so AOP" : ""}`}
-          note={hasAop ? "Tháng đang chạy so AOP trọn tháng." : "Kênh này chưa có AOP theo nhóm khối lượng."}
-          controls={<Seg label="Nhóm" value={b} onChange={setB} options={W.bands.map((x, j) => [j, x] as [number, string])} />}
-          legend={
-            <>
-              <Swatch color={b ? COLORS.orange : COLORS.blue} label={`GTTC ${W.bands[b]}`} />
-              {hasAop && <Swatch color={COLORS.ink} label="AOP" line />}
-            </>
-          }
-          chart={() => (
-            <ColumnChart
-              labels={labels}
-              series={[{ name: W.bands[b], color: b ? COLORS.orange : COLORS.blue, values: vals }]}
-              targets={hasAop ? [{ values: aop, color: COLORS.ink }] : []}
-              fade={rows.map(({ k }, j) => (k === cur ? j : -1)).filter((j) => j >= 0)}
-              pctRows={hasAop ? [{ label: "% AOP", cells: pct.map((x) => (x == null ? null : [P(x, 0), okColor(x)])) }] : []}
-              minWidth={420}
-              tip={(j) => ({
-                title: labels[j],
-                rows: [
-                  ["GTTC", N(vals[j])],
-                  ["AOP", N(aop[j])],
-                  ["% AOP", P(pct[j])],
-                ],
-              })}
+        {W.bands.map((band, b) => {
+          const vals = rows.map(({ k }) => W.gtc[k][b]);
+          const aop = rows.map(({ k }) => W.aop[k][b]);
+          const pct = vals.map((v, j) => ratio(v, aop[j]));
+          return (
+            <Card
+              key={band}
+              title={`GTTC nhóm ${band}${hasAop ? " so AOP" : ""}`}
+              note={hasAop ? "Tháng đang chạy so AOP trọn tháng." : "Kênh này chưa có AOP theo nhóm khối lượng."}
+              legend={
+                <>
+                  <Swatch color={b ? COLORS.orange : COLORS.blue} label={`GTTC ${band}`} />
+                  {hasAop && <Swatch color={COLORS.ink} label="AOP" line />}
+                </>
+              }
+              chart={() => (
+                <ColumnChart
+                  labels={labels}
+                  series={[{ name: band, color: b ? COLORS.orange : COLORS.blue, values: vals }]}
+                  targets={hasAop ? [{ values: aop, color: COLORS.ink }] : []}
+                  fade={rows.map(({ k }, j) => (k === cur ? j : -1)).filter((j) => j >= 0)}
+                  pctRows={hasAop ? [{ label: "% AOP", cells: pct.map((x) => (x == null ? null : [P(x, 0), okColor(x)])) }] : []}
+                  minWidth={420}
+                  tip={(j) => ({
+                    title: labels[j],
+                    rows: [
+                      ["GTTC", N(vals[j])],
+                      ["AOP", N(aop[j])],
+                      ["% AOP", P(pct[j])],
+                    ],
+                  })}
+                />
+              )}
+              table={() => (
+                <Table
+                  head={["Tháng", "GTTC", "AOP", "% AOP"]}
+                  rows={labels.map((l, j) => [l, N(vals[j]), N(aop[j]), P(pct[j])])}
+                />
+              )}
             />
-          )}
-          table={() => (
-            <Table
-              head={["Tháng", "GTTC", "AOP", "% AOP"]}
-              rows={labels.map((l, j) => [l, N(vals[j]), N(aop[j]), P(pct[j])])}
-            />
-          )}
-        />
+          );
+        })}
         <Card
+          wide
           title="GTTC theo khối lượng"
           note="Số đơn GTTC, tấn và kg/đơn của từng nhóm — từ file GTTC (weight_tan)."
           table={() => (
@@ -582,34 +587,69 @@ function WeightBlock({ ch, c, p }: { ch: Channel; c: ChannelBiz; p: BizV2Payload
 function LaneBlock({ c, p }: { c: ChannelBiz; p: BizV2Payload }) {
   const rows = monthsWithData(p, c.lane.rows);
   const labels = rows.map(({ m }) => mLblY(m));
-  const data = rows.map(({ k }) => c.lane.rows[k]);
+  const cur = p.months.length - 1;
+  const lanes = c.lane.lanes;
+  const items = lanes.map((name, j) => ({ name, j, color: LANE_COLORS[j % LANE_COLORS.length] }));
+  const legend = useHidden(lanes);
   return (
     <>
-      <Group id="lane" title="Tỷ trọng đơn tạo theo lane" />
+      <Group id="lane" title="Đơn tạo theo lane" />
       <div className={s.grid1}>
         <Card
-          title="Cơ cấu lane theo tháng"
-          legend={c.lane.lanes.map((l, j) => <Swatch key={l} color={LANE_COLORS[j % LANE_COLORS.length]} label={l} />)}
-          chart={() =>
-            data.length > 1 ? (
-              <AreaShare
-                labels={labels}
-                keys={c.lane.lanes}
-                colors={c.lane.lanes.map((_, j) => LANE_COLORS[j % LANE_COLORS.length])}
-                rows={data}
-                tip={(i) => ({
-                  title: labels[i],
-                  rows: c.lane.lanes.map((l, j) => [l, `${N(data[i][j])} · ${P(data[i][j] / (sum(data[i]) || 1))}`] as [string, string]),
-                })}
-              />
-            ) : (
-              <Empty title="Chưa đủ tháng">Cần ít nhất 2 tháng có số.</Empty>
-            )
-          }
-          table={() => <ShareTable p={p} grid={c.lane.rows} cols={c.lane.lanes} />}
+          title="Sản lượng và tỷ trọng lane theo tháng"
+          note={`Cao cột = số đơn tạo, % = tỷ trọng trên tổng các lane. Bấm tên lane để ẩn / hiện. ${mLbl(p.months[cur])} đang chạy (cột nhạt).`}
+          legend={<LegendToggle items={items} state={legend} />}
+          chart={() => <StackChart labels={labels} data={rows.map(({ k }) => c.lane.rows[k])} items={items} hidden={legend.hidden} fade={rows.findIndex(({ k }) => k === cur)} connect />}
+          table={() => <ShareTable p={p} grid={c.lane.rows} cols={lanes} />}
         />
       </div>
     </>
+  );
+}
+
+/**
+ * Cột chồng theo số đơn, in % tỷ trọng trong khúc đủ lớn. Ẩn nhóm chỉ bỏ nhóm đó
+ * khỏi cột; % vẫn tính trên TỔNG mọi nhóm để không đổi nghĩa khi bấm.
+ */
+function StackChart({
+  labels,
+  data,
+  items,
+  hidden,
+  fade,
+  connect,
+}: {
+  labels: string[];
+  data: number[][];
+  items: { name: string; j: number; color: string }[];
+  hidden: string[];
+  fade: number;
+  connect?: boolean;
+}) {
+  const show = items.filter((x) => !hidden.includes(x.name));
+  const totals = data.map((r) => sum(r));
+  return (
+    <ColumnChart
+      labels={labels}
+      series={show.map(({ name, j, color }) => ({
+        name,
+        color,
+        values: data.map((r) => r[j] || null),
+        shares: data.map((r, i) => ratio(r[j], totals[i])),
+      }))}
+      fade={fade >= 0 ? [fade] : []}
+      connect={connect}
+      height={330}
+      minWidth={640}
+      tip={(i) => ({
+        title: labels[i],
+        rows: [
+          ...show.map(({ name, j }) => [name, `${N(data[i][j])} · ${P(ratio(data[i][j], totals[i]))}`] as [string, string]),
+          ...(hidden.length ? ([["Đang hiện", N(sum(show.map(({ j }) => data[i][j])))]] as [string, string][]) : []),
+          [hidden.length ? "Tổng mọi nhóm" : "Tổng", N(totals[i])],
+        ],
+      })}
+    />
   );
 }
 
@@ -622,7 +662,11 @@ function TeamBlock({ c, p }: { c: ChannelBiz; p: BizV2Payload }) {
   const labels = rows.map(({ m }) => mLblY(m));
   const cur = p.months.length - 1;
   const teams = c.team.teams;
-  const color = (j: number) => TEAM_COLORS[j % TEAM_COLORS.length];
+  // Chỉ đưa vào chú giải đội có đơn ở khu vực đang xem; màu vẫn theo đội.
+  const items = teams
+    .map((name, j) => ({ name, j, color: TEAM_COLORS[j % TEAM_COLORS.length] }))
+    .filter(({ j }) => rows.some(({ k }) => grid[k][j] > 0));
+  const legend = useHidden(items.map((x) => x.name));
   return (
     <>
       <Group id="doi" title="Sản lượng theo đội lấy hàng" sub="đơn tạo theo loại kho lấy (pick_wh_type)" />
@@ -630,7 +674,7 @@ function TeamBlock({ c, p }: { c: ChannelBiz; p: BizV2Payload }) {
         <Card
           wide
           title={`Đội lấy hàng · ${area === "ALL" ? "Toàn quốc" : area}`}
-          note={`Cột chồng = đơn tạo của từng đội; rê chuột xem tỷ trọng. ${mLbl(p.months[cur])} đang chạy (cột nhạt).`}
+          note={`Cao cột = số đơn tạo, % = tỷ trọng trên tổng các đội. Bấm tên đội để ẩn / hiện. ${mLbl(p.months[cur])} đang chạy (cột nhạt).`}
           controls={
             <Seg
               label="Khu vực"
@@ -643,22 +687,8 @@ function TeamBlock({ c, p }: { c: ChannelBiz; p: BizV2Payload }) {
               ]}
             />
           }
-          legend={teams.map((t, j) => <Swatch key={t} color={color(j)} label={t} />)}
-          chart={() => (
-            <ColumnChart
-              labels={labels}
-              series={teams.map((t, j) => ({ name: t, color: color(j), values: rows.map(({ k }) => grid[k][j] || null) }))}
-              fade={rows.map(({ k }, j) => (k === cur ? j : -1)).filter((j) => j >= 0)}
-              tip={(i) => {
-                const r = grid[rows[i].k];
-                const t = sum(r) || 1;
-                return {
-                  title: labels[i],
-                  rows: [...teams.map((tm, j) => [tm, `${N(r[j])} · ${P(r[j] / t)}`] as [string, string]), ["Tổng", N(sum(r))]],
-                };
-              }}
-            />
-          )}
+          legend={<LegendToggle items={items} state={legend} />}
+          chart={() => <StackChart labels={labels} data={rows.map(({ k }) => grid[k])} items={items} hidden={legend.hidden} fade={rows.findIndex(({ k }) => k === cur)} />}
           table={() => <ShareTable p={p} grid={grid} cols={teams} />}
         />
       </div>

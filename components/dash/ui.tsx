@@ -97,6 +97,43 @@ export function Swatch({ color, label, line, dashed, faded }: { color: string; l
   );
 }
 
+/**
+ * Nhóm đang ẩn trên biểu đồ. Luôn còn ít nhất một nhóm hiện; nếu đổi kênh / khu
+ * vực làm mọi nhóm còn lại đều đang ẩn thì coi như hiện hết.
+ */
+export function useHidden(keys: string[]) {
+  const [off, setOff] = useState<string[]>([]);
+  const hiddenNow = keys.filter((k) => off.includes(k));
+  const hidden = hiddenNow.length === keys.length ? [] : hiddenNow;
+  const toggle = (k: string) => {
+    if (hidden.includes(k)) setOff(hidden.filter((x) => x !== k));
+    else if (keys.length - hidden.length > 1) setOff([...hidden, k]);
+  };
+  return { hidden, toggle, reset: () => setOff([]) };
+}
+
+/** Chú giải bấm được: bấm tên nhóm để ẩn / hiện nhóm đó trên biểu đồ. */
+export function LegendToggle({ items, state }: { items: { name: string; color: string }[]; state: ReturnType<typeof useHidden> }) {
+  return (
+    <>
+      {items.map(({ name, color }) => {
+        const on = !state.hidden.includes(name);
+        return (
+          <button key={name} type="button" className={s.lgBtn} aria-pressed={on} title={on ? `Bấm để ẩn ${name}` : `Bấm để hiện ${name}`} onClick={() => state.toggle(name)}>
+            <i className={s.sw} style={{ background: color }} />
+            {name}
+          </button>
+        );
+      })}
+      {state.hidden.length > 0 && (
+        <button type="button" className={s.lgReset} onClick={state.reset}>
+          Hiện tất cả
+        </button>
+      )}
+    </>
+  );
+}
+
 /** Thẻ có nút Biểu đồ / Bảng. `table` không truyền thì chỉ có biểu đồ. */
 export function Card({
   title,
@@ -264,6 +301,14 @@ export interface ColSeries {
   name: string;
   color: string;
   values: (number | null)[];
+  /** Tỷ trọng (0–1) in trong khúc cột chồng; khúc nhỏ quá thì tự bỏ chữ. */
+  shares?: (number | null)[];
+}
+
+/** Màu chữ trên nền `hex`: nền sáng dùng chữ đậm, nền tối dùng chữ trắng. */
+function inkOn(hex: string) {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  return r * 0.299 + g * 0.587 + b * 0.114 > 150 ? "#2b2b2b" : "#fff";
 }
 
 export function ColumnChart({
@@ -275,6 +320,7 @@ export function ColumnChart({
   fade = [],
   hatch = [],
   grouped = false,
+  connect = false,
   every = 1,
   fmt = C,
   tip,
@@ -293,6 +339,8 @@ export function ColumnChart({
   fade?: number[];
   hatch?: number[];
   grouped?: boolean;
+  /** Cột chồng: nối mờ ranh giới từng nhóm giữa hai cột liền nhau. */
+  connect?: boolean;
   every?: number;
   fmt?: (v: number) => string;
   tip: (i: number) => Tip;
@@ -321,7 +369,10 @@ export function ColumnChart({
   const x = (i: number) => L + ((i + 0.5) * PW) / n;
   const y = (v: number) => T + PH - (v / top) * PH;
   const slot = PW / n;
-  const bw = grouped ? Math.min(24, (slot * 0.7) / series.length) : Math.min(40, slot * 0.56);
+  const hasShares = series.some((sr) => sr.shares);
+  // Cận trên cộng dồn của nhóm j ở kỳ i (cột chồng).
+  const cum = (i: number, j: number) => sum(series.slice(0, j + 1).map((sr) => sr.values[i] ?? 0));
+  const bw = grouped ? Math.min(24, (slot * 0.7) / series.length) : Math.min(hasShares ? 60 : 40, slot * (hasShares ? 0.62 : 0.56));
   const path = (vals: (number | null)[]) =>
     vals.map((v, i) => (v == null ? "" : `${vals[i - 1] == null ? "M" : "L"}${x(i)},${y(v)}`)).join("");
   return (
@@ -344,6 +395,16 @@ export function ColumnChart({
             </g>
           );
         })}
+        {connect &&
+          series.map((sr, j) => (
+            <g key={`c${j}`} stroke={sr.color} strokeWidth={1.25} opacity={0.4}>
+              {labels.slice(1).map((_, i) =>
+                sr.values[i] || sr.values[i + 1] ? (
+                  <line key={i} x1={x(i) + bw / 2 + 2} y1={y(cum(i, j))} x2={x(i + 1) - bw / 2 - 2} y2={y(cum(i + 1, j))} />
+                ) : null,
+              )}
+            </g>
+          ))}
         {labels.map((_, i) => {
           if (grouped) {
             return series.map((sr, j) => {
@@ -372,6 +433,22 @@ export function ColumnChart({
             );
           });
         })}
+        {hasShares &&
+          series.map((sr, j) =>
+            labels.map((_, i) => {
+              const v = sr.values[i],
+                sh = sr.shares?.[i];
+              if (!v || sh == null || sh < 0.08 || bw < 26) return null;
+              const yTop = y(cum(i, j)),
+                h = y(cum(i, j) - v) - yTop;
+              if (h < 15) return null;
+              return (
+                <text key={`s${i}-${j}`} x={x(i)} y={yTop + h / 2 + 4} textAnchor="middle" className={s.inBar} style={{ fill: fade.includes(i) ? "#2b2b2b" : inkOn(sr.color) }}>
+                  {P(sh, bw >= 42 ? 1 : 0)}
+                </text>
+              );
+            }),
+          )}
         {line && (
           <g>
             <path d={path(line.values)} fill="none" stroke={line.color} strokeWidth={1.75} strokeDasharray="5 4" />
@@ -502,91 +579,6 @@ export function LineChart({
                 {l}
               </text>
               <rect x={x(i) - g / 2} y={T} width={g} height={PH} className={s.hit} {...bind(tip(i))} />
-            </g>
-          );
-        })}
-      </svg>
-      {node}
-    </div>
-  );
-}
-
-/* ------------------------------ Biểu đồ miền 100% ------------------------------ */
-
-export function AreaShare({ labels, keys, colors, rows, tip }: { labels: string[]; keys: string[]; colors: string[]; rows: number[][]; tip: (i: number) => Tip }) {
-  const { bind, node } = useTip();
-  const [box, w] = useWidth(1000);
-  const h = 330,
-    L = 46,
-    R = 170,
-    T = 14,
-    B = 28,
-    PW = w - L - R,
-    PH = h - T - B,
-    n = rows.length;
-  const x = (i: number) => L + (n === 1 ? PW / 2 : (i * PW) / (n - 1));
-  const y = (v: number) => T + PH - v * PH;
-  const share = rows.map((r) => {
-    const t = sum(r) || 1;
-    return r.map((v) => v / t);
-  });
-  // Cận dưới của từng lớp = tổng tỷ trọng các lớp trước nó (không gán lại biến trong render).
-  const lower = keys.map((_, j) => share.map((r) => sum(r.slice(0, j))));
-  const layers = keys.map((k, j) => {
-    const base = lower[j];
-    const up = base.map((b, i) => b + share[i][j]);
-    const d = `M${up.map((v, i) => `${x(i)},${y(v)}`).join("L")}L${base
-      .map((v, i) => [x(i), y(v)])
-      .reverse()
-      .map((p) => p.join(","))
-      .join("L")}Z`;
-    const mids = base.map((b, i) => b + share[i][j] / 2);
-    return { k, j, d, mids };
-  });
-  const ends = keys
-    .map((k, j) => {
-      const m = (lower[j][n - 1] ?? 0) + (share[n - 1]?.[j] ?? 0) / 2;
-      return { k, j, a: y(m), y: y(m) };
-    })
-    .reverse();
-  for (let i = 1; i < ends.length; i++) if (ends[i].y - ends[i - 1].y < 18) ends[i].y = ends[i - 1].y + 18;
-  return (
-    <div className={s.chart} style={{ minWidth: 640 }} ref={box}>
-      <svg viewBox={`0 0 ${w} ${h}`} width={w} height={h} role="img">
-        {layers.map((l) => (
-          <g key={l.k}>
-            <path d={l.d} fill={colors[l.j]} />
-            {[0, Math.floor((n - 1) / 2), n - 1].map((i) =>
-              share[i][l.j] > 0.09 ? (
-                <text key={i} x={x(i) + (i === 0 ? 8 : i === n - 1 ? -8 : 0)} y={y(l.mids[i]) + 4} textAnchor={i === 0 ? "start" : i === n - 1 ? "end" : "middle"} className={s.inArea}>
-                  {P(share[i][l.j])}
-                </text>
-              ) : null,
-            )}
-          </g>
-        ))}
-        {[0, 0.25, 0.5, 0.75, 1].map((v) => (
-          <text key={v} x={L - 8} y={y(v) + 4} textAnchor="end" className={s.tick}>
-            {v * 100}%
-          </text>
-        ))}
-        {ends.map((e) => (
-          <g key={e.k}>
-            <path d={`M${w - R + 2},${e.a}L${w - R + 14},${e.y}`} stroke={colors[e.j]} strokeWidth={1.5} fill="none" />
-            <rect x={w - R + 17} y={e.y - 5} width={10} height={10} rx={2} fill={colors[e.j]} />
-            <text x={w - R + 32} y={e.y + 4} className={s.tick} style={{ fill: "#383838" }}>
-              {e.k} <tspan fontWeight={700}>{P(share[n - 1]?.[e.j] ?? 0)}</tspan>
-            </text>
-          </g>
-        ))}
-        {labels.map((l, i) => {
-          const g = PW / Math.max(1, n - 1);
-          return (
-            <g key={i}>
-              <text x={x(i)} y={h - 8} textAnchor="middle" className={s.tick}>
-                {l}
-              </text>
-              <rect x={Math.max(L, x(i) - g / 2)} y={T} width={i === 0 || i === n - 1 ? g / 2 : g} height={PH} className={s.hit} {...bind(tip(i))} />
             </g>
           );
         })}
