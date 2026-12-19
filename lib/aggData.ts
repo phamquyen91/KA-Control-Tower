@@ -3,6 +3,7 @@ import "server-only";
 import { fetchSheetTabs } from "./sheetSource";
 import { TOWER_SHEETS } from "./towerSheets";
 import type { SheetRows } from "./sheetParse";
+import { CP_PROVINCE } from "./snapshot/cpProvince";
 import { AGG_CP, AGG_DATA_THROUGH, AGG_LAST_WEEK, AGG_SNAPSHOT_AT, AGG_VOL } from "./snapshot/agg";
 
 // Số đã gộp từ các file BI (3 file sản lượng tuần + file "CP OPR ODR").
@@ -43,7 +44,8 @@ export interface CpAgg {
   day: "D0" | "D+1";
   ch: Channel;
   metric: "vol_created" | "opr" | "odr";
-  dim: "ALL" | "REGION" | "SELLER" | "WH";
+  /** PROVINCE: tỉnh lấy (vol_created, opr) hoặc tỉnh giao (odr). OD: "tỉnh lấy|tỉnh giao", chỉ ngày D. */
+  dim: "ALL" | "REGION" | "SELLER" | "WH" | "PROVINCE" | "OD" | "WEIGHT";
   value: string;
   /** Số đơn trong mẫu (với vol_created là số đơn tạo). */
   n: number;
@@ -123,10 +125,38 @@ function parseCp(rows: SheetRows | (string | number)[][], withHeader: boolean): 
   return out;
 }
 
+/**
+ * Nguồn chưa có chiều tỉnh (Code.gs bản cũ, hoặc agg.ts) thì ghép từ cpProvince.ts.
+ * Chỉ ghép kỳ có tổng đơn tạo ngày D đúng bằng nguồn, để không trộn hai bộ số.
+ */
+function withProvince(cp: CpAgg[]): CpAgg[] {
+  if (cp.some((r) => r.dim === "PROVINCE")) return cp;
+  const out = [...cp];
+  const { provinces: P, periods, ch } = CP_PROVINCE;
+  for (const c of ["SPE", "SPB"] as const)
+    periods.forEach((p, k) => {
+      const period = `CP ${p}`;
+      const d = ch[c];
+      const total = cp.find((r) => r.period === period && r.ch === c && r.type === "CP" && r.day === "D0" && r.metric === "vol_created" && r.dim === "ALL");
+      if (!total || Math.abs(total.n - d.v[k].reduce((a, b) => a + b, 0)) > 1) return;
+      const add = (metric: CpAgg["metric"], dim: CpAgg["dim"], value: string, count: number, ok: number) => {
+        if (count) out.push({ period, type: "CP", day: "D0", ch: c, metric, dim, value, n: count, ok });
+      };
+      P.forEach((name, q) => {
+        add("vol_created", "PROVINCE", name, d.v[k][q], 0);
+        add("opr", "PROVINCE", name, d.on[k][q], d.ok[k][q]);
+        add("odr", "PROVINCE", name, d.dn[k][q], d.dk[k][q]);
+      });
+      for (let x = 0; x < d.od[k].length; x += 2)
+        add("odr", "OD", `${P[Math.floor(d.od[k][x] / P.length)]}|${P[d.od[k][x] % P.length]}`, d.od[k][x + 1], 0);
+    });
+  return out;
+}
+
 function snapshot(reason: string | null): AggData {
   return {
     vol: parseVol(AGG_VOL, false),
-    cp: parseCp(AGG_CP, false),
+    cp: withProvince(parseCp(AGG_CP, false)),
     source: { kind: "snapshot", asOf: AGG_SNAPSHOT_AT, dataThrough: AGG_DATA_THROUGH, lastWeek: AGG_LAST_WEEK, reason },
   };
 }
@@ -174,7 +204,7 @@ export async function getAggData(): Promise<AggData> {
       .sort()[0];
     return {
       vol: [created, orderdate, gtc].flatMap((x) => parseVol(x.rows, true)),
-      cp: parseCp(cp.rows, true),
+      cp: withProvince(parseCp(cp.rows, true)),
       source: {
         kind: "live",
         asOf,

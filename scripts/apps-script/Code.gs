@@ -150,6 +150,10 @@ function round3(x) { return Math.round(x * 1000) / 1000; }
  * Gộp ba tab campaign (CP_VOL, CP_OPR, CP_ODR). Giữ n (số đơn trong mẫu) và
  * ok (số đơn đúng hạn) để web tự chia sau khi cộng, không lấy trung bình tỷ lệ.
  * Ngày nền "D0 (avg 7d)" là số bình quân một ngày nên có phần lẻ — giữ nguyên.
+ *
+ * Chiều PROVINCE: tỉnh lấy với vol_created / opr, tỉnh giao với odr. Chiều OD
+ * ("tỉnh lấy|tỉnh giao") chỉ giữ ngày D của kỳ campaign, cho bản đồ "hàng đi đâu".
+ * Chiều WEIGHT tự có khi BI thêm cột weight_range vào tab, chưa có thì bỏ qua.
  */
 function aggregateCp(tabs, regionMap) {
   var acc = {};
@@ -166,6 +170,8 @@ function aggregateCp(tabs, regionMap) {
     // Cột năm KHÔNG bắt buộc. Có thì nhãn kỳ thành "CP 11.11/2027" để các kỳ
     // cùng tên của hai năm không cộng dồn vào nhau (cần cho YoY campaign).
     var yearCol = rows[0].indexOf("year");
+    var weightCol = rows[0].indexOf("weight_range");
+    var fromCol = side === "deli" ? rows[0].indexOf("fromprovince_new") : -1;
     for (var i = 1; i < rows.length; i++) {
       var r = rows[i];
       var period = txt(r[h.period_label]);
@@ -173,8 +179,11 @@ function aggregateCp(tabs, regionMap) {
       if (yearCol >= 0 && txt(r[yearCol])) period += "/" + txt(r[yearCol]).slice(0, 4);
       var type = txt(r[h.type]), day = txt(r[h.day_offset]), cid = txt(r[h.clientid]);
       var n = num(r[h[nCol]]), ok = okCol ? num(r[h[okCol]]) : 0;
-      var reg = regionMap[txt(r[h[provCol]])] || "?";
-      var dims = [["ALL", "ALL"], ["REGION", reg], ["SELLER", txt(r[h.seller_type]) || "?"], ["WH", txt(r[h[whCol]]) || "?"]];
+      var prov = txt(r[h[provCol]]);
+      var reg = regionMap[prov] || "?";
+      var dims = [["ALL", "ALL"], ["REGION", reg], ["SELLER", txt(r[h.seller_type]) || "?"], ["WH", txt(r[h[whCol]]) || "?"], ["PROVINCE", prov || "?"]];
+      if (weightCol >= 0) dims.push(["WEIGHT", txt(r[weightCol]) || "?"]);
+      if (fromCol >= 0 && type !== "baseline" && day === "D0") dims.push(["OD", (txt(r[fromCol]) || "?") + "|" + (prov || "?")]);
       for (var j = 0; j < dims.length; j++) add(period, type, day, cid, metric, dims[j][0], dims[j][1], n, ok);
     }
   }

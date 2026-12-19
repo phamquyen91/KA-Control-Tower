@@ -39,8 +39,8 @@ export interface FcSource {
 
 export interface FcSet {
   source: FcSource;
-  /** FC một ngày (cộng các block). undefined = file không có ngày đó. */
-  day(scope: DataScope, date: string, kind: FcKind): number | undefined;
+  /** FC một ngày (cộng các block, hoặc riêng một block). undefined = file không có ngày / block đó. */
+  day(scope: DataScope, date: string, kind: FcKind, band?: WeightBand): number | undefined;
   /** FC một tháng = cộng FC ngày, tuỳ chọn cắt tới ngày `through`. */
   month(scope: DataScope, month: string, kind: FcKind, opts?: { through?: string; band?: WeightBand }): number | undefined;
 }
@@ -54,9 +54,10 @@ function makeSet(rows: FcRow[], source: Omit<FcSource, "lastDate">): FcSet {
     else byDay.set(k, [r]);
   }
   const lastDate = rows.reduce<string | null>((a, r) => (a && a > r.date ? a : r.date), null);
-  const day: FcSet["day"] = (scope, date, kind) => {
+  const day: FcSet["day"] = (scope, date, kind, band) => {
     const list = byDay.get(`${scope}|${kind}|${date}`);
     if (!list?.length) return undefined;
+    if (band) return list.find((r) => r.band === band)?.value;
     const tot = list.find((r) => r.band === "total");
     return tot ? tot.value : list.reduce((a, r) => a + r.value, 0);
   };

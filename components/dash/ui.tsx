@@ -147,7 +147,7 @@ export interface Raw {
 /** Phần chung của mọi file xuất từ page: tiền tố tên file và các dòng ở sheet "Thông tin". */
 export const ExportCtx = createContext<{ prefix: string; through: string; info: [string, string][] }>({ prefix: "", through: "", info: [] });
 
-function ExcelButton({ title, note, raw }: { title: string; note?: string; raw: () => Raw }) {
+export function ExcelButton({ title, note, raw }: { title: string; note?: string; raw: () => Raw }) {
   const { prefix, through, info } = useContext(ExportCtx);
   const save = () => {
     const { cols, rows } = raw();
@@ -268,9 +268,9 @@ export function Table({ head, rows, groups }: { head: ReactNode[]; rows: ReactNo
 
 /* ------------------------------ Tooltip ------------------------------ */
 
-type Tip = { title: string; rows: [string, string][] } | null;
+export type Tip = { title: string; rows: [string, string][] } | null;
 
-function useTip() {
+export function useTip() {
   const [tip, setTip] = useState<{ t: Tip; x: number; y: number } | null>(null);
   const bind = (t: Tip) => ({
     onPointerMove: (e: React.PointerEvent) => setTip({ t, x: e.clientX, y: e.clientY }),
@@ -309,7 +309,7 @@ function useTip() {
 /* ------------------------------ Bề rộng thật ------------------------------ */
 
 /** Bề rộng thật (px) của khung chứa biểu đồ; trước khi đo dùng `fallback`. */
-function useWidth(fallback: number) {
+export function useWidth(fallback: number) {
   const ref = useRef<HTMLDivElement>(null);
   const [w, setW] = useState(fallback);
   useEffect(() => {
