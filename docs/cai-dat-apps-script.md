@@ -19,6 +19,7 @@ File BI gốc (không đổi gì)  ──Apps Script, quyenpt1@ghn.vn, 8h sáng�
 | … – CP OPR ODR | `agg_cp` | kỳ campaign × CP/ngày thường × D/D+1 × client × chỉ số (vol_created, opr, odr) × chiều (ALL, REGION, SELLER, WH), giữ tử số và mẫu số |
 | 4 sheet trên | `agg_meta` | giờ gộp, file BI nguồn, tuần mới nhất, ngày chốt (`data_through`), số dòng |
 | … – FC | `fc_daily`, `fc_daily_meta` | FC theo ngày × kênh × block weight × loại (`assigned` = số tạo, `orderdate` = Pickup + Dropoff) |
+| … – ticket (page Khiếu nại) | `agg_ticket`, `agg_meta` | `DAY`: số case theo ngày tạo × kênh × queue; `REASON`: theo khối tuần (tách ở ngày 01) × kênh × queue × L2\|L3 |
 | … – AOP | `aop_monthly`, `aop_monthly_meta` | AOP theo tháng × kênh (SPB / SPE / SPR) × block weight × loại (`aop` / `revised`) |
 
 Sheet Tower chứa số **đã gộp** (vài nghìn – vài chục nghìn dòng), không phải
@@ -71,6 +72,22 @@ lại khi folder FC có file mới / sửa / xoá). Xem tab `fc_daily_meta`: kh�
 dòng `warning` là đủ.
 
 Tương tự, chạy `runAop` một lần để bóc AOP ngay rồi xem tab `aop_monthly_meta`.
+
+## Bật nguồn Khiếu nại (Ticket.gs)
+
+Nguồn: file BI "KAS tower control - ticket", tab `ticket_daily`. Khi chưa làm các
+bước này, page Khiếu nại dùng bản chụp `lib/snapshot/ticket.ts`.
+
+1. Bằng kasghn2026@gmail.com: tạo một Google Sheet trống trong folder KA SPE
+   Control Tower V2, share quyền **sửa** cho quyenpt1@ghn.vn và quyền **xem** cho
+   service account của web.
+2. Điền ID sheet đó vào `CFG.out.ticket` (`scripts/apps-script/Code.gs`) và
+   `TOWER_SHEETS.ticket` (`lib/towerSheets.ts`), deploy web.
+3. Trong project KA Control Tower V2: dán lại `Code.gs`, tạo file `Ticket.gs`,
+   chạy `runTicket` một lần. Từ đó `runDaily` tự gọi mỗi sáng.
+
+Làm mới bản chụp: tải tab `ticket_daily` về CSV rồi chạy
+`node scripts/gen-snapshot-ticket.mjs <ticket.csv> <YYYY-MM-DD>`.
 
 ## Thêm FC tháng mới
 

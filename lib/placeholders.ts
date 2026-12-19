@@ -1,19 +1,9 @@
 import type { TabId } from "./tabs";
 
 export const PLACEHOLDERS: Record<
-  Exclude<TabId, "ops" | "biz" | "campaign">,
+  Exclude<TabId, "ops" | "biz" | "campaign" | "khieunai">,
   { description: string; planned: string[] }
 > = {
-  khieunai: {
-    description:
-      "Theo dõi case khiếu nại & hỗ trợ theo tuần, case rate, phân loại case và top lý do phát sinh.",
-    planned: [
-      "Overview tuần báo cáo: tổng case, case rate, tỷ lệ Khiếu nại / Hỗ trợ",
-      "Biểu đồ case & case rate 6 tuần gần nhất",
-      "Bảng tỷ trọng theo phân loại case (tuyệt đối & tương đối)",
-      "Top 5 lý do khiếu nại — nguồn KAC weekly report",
-    ],
-  },
   denbu: {
     description:
       "Giá trị đền bù theo tuần và theo tháng, bóc tách theo loại yêu cầu cho SPB / SPE / SPE Reverse, kèm FC miễn cước.",

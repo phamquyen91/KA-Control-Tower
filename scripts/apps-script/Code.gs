@@ -30,7 +30,8 @@ var CFG = {
     gtc: { id: "187mGoV_sfL0d4a-G8Xz6vfNxH-QO6W0C0Z3dZlfFCMM", tab: "vol_gtc_wk", metric: "vol_gtc" },
   },
   cp: { id: "1WI5CrcFrTgDR4FNS8Un9RR-oHEvkdJWCj8OUTc2BFtk", vol: "CP_VOL", opr: "CP_OPR", odr: "CP_ODR" },
-  // 6 sheet đích, mỗi nguồn một sheet (chủ kasghn2026@gmail.com). Đổi sheet thì
+  ticket: { id: "1DQrv-y99n3FH8Dof0jMcppRWdNPaaTNuKgK-GfJ04Hg", tab: "ticket_daily" },
+  // Các sheet đích, mỗi nguồn một sheet (chủ kasghn2026@gmail.com). Đổi sheet thì
   // sửa ở đây VÀ lib/towerSheets.ts phía web; sheet mới phải share quyền sửa cho
   // tài khoản chạy script và quyền xem cho service account của web.
   out: {
@@ -40,6 +41,8 @@ var CFG = {
     cp: "1dTUdBrcO9srX-CB1CE0rqGY1q2BHsBypZC-Txv0n4qQ",
     fc: "15SfyGVvA8oiO97sJXRYgb2TE7WglEy5MdG1YDk_1l5A",
     aop: "1MlRUxvO1-WHxI-fRMy_yeIXm5nZwXK1mwxwN3dEkUOc",
+    // Page Khiếu nại. Để trống thì runDaily bỏ qua bước ticket.
+    ticket: "",
   },
   tabs: { vol: "agg_vol_wk", cp: "agg_cp", meta: "agg_meta" },
   chunkRows: 50000,
@@ -259,6 +262,8 @@ function runDaily() {
   // FC / AOP: chỉ bóc lại khi folder có thay đổi.
   step("FC", function () { runFc(false); });
   step("AOP", function () { runAop(false); });
+  // Khiếu nại (Ticket.gs): không cần bản đồ vùng nên chạy trước các file vol.
+  if (CFG.out.ticket) step("Ticket", function () { runTicket(); });
 
   // Bản đồ tỉnh → vùng suy từ file GTTC, dùng chung cho mọi nguồn.
   var regionMap = null;

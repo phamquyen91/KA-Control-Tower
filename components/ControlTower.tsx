@@ -7,6 +7,7 @@ import Placeholder from "./Placeholder";
 import OpsHealthIframe from "./OpsHealthIframe";
 import BizPageV2 from "./BizPageV2";
 import CampaignPageV2 from "./CampaignPageV2";
+import ComplaintPage from "./ComplaintPage";
 import { PLACEHOLDERS } from "@/lib/placeholders";
 import { TAB_TITLES, type DataScope, type TabId } from "@/lib/tabs";
 import styles from "./ControlTower.module.css";
@@ -77,7 +78,7 @@ export default function ControlTower({ userEmail }: { userEmail: string }) {
             {/* Tab kinh doanh và tab campaign đều hiển thị đồng thời cả hai
                 scope nên toggle này không có gì để lọc — ẩn đi thay vì để một
                 nút bấm vô tác dụng. */}
-            {activeTab !== "biz" && activeTab !== "campaign" && (
+            {activeTab !== "biz" && activeTab !== "campaign" && activeTab !== "khieunai" && (
               <Toggle
                 ariaLabel="Chọn nhóm dịch vụ"
                 variant="blue"
@@ -96,6 +97,8 @@ export default function ControlTower({ userEmail }: { userEmail: string }) {
           <BizPageV2 />
         ) : activeTab === "campaign" ? (
           <CampaignPageV2 />
+        ) : activeTab === "khieunai" ? (
+          <ComplaintPage />
         ) : activeTab === "ops" ? (
           <div className={styles.section}>
             <div className={styles.sectionTitle}>

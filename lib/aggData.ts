@@ -70,7 +70,7 @@ export interface AggData {
 }
 
 /** Ô ngày có thể về dạng chuỗi "2026-01-05", "1/5/2026" hoặc serial — quy về ISO. */
-function isoCell(v: unknown): string {
+export function isoCell(v: unknown): string {
   if (typeof v === "number") {
     const d = new Date(Date.UTC(1899, 11, 30) + v * 864e5);
     return d.toISOString().slice(0, 10);
