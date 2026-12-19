@@ -2,12 +2,12 @@
  * KA Control Tower — gộp dữ liệu nguồn thành bảng nhỏ cho web đọc.
  *
  * LUỒNG (từ 06/12/2026): mỗi nguồn BI ghi ra MỘT sheet riêng do kasghn2026@gmail.com
- * sở hữu (folder "KA SPE Control Tower V2"), web đọc 6 sheet đó qua service
+ * sở hữu (folder "KA SPE Control Tower V2"), web đọc các sheet đó qua service
  * account. File BI gốc không đổi gì. Muốn bàn giao nguồn nào thì đổi chủ đúng
  * sheet đó — không còn sheet dest gom chung.
  *
  * CHẠY Ở ĐÂU: project Apps Script "KA Control Tower V2", chạy dưới một tài khoản
- * @ghn.vn đọc được 4 file BI + folder FC/AOP và có quyền SỬA 6 sheet Tower (hiện
+ * @ghn.vn đọc được 4 file BI + folder FC/AOP và có quyền SỬA các sheet Tower (hiện
  * là quyenpt1@ghn.vn). Gmail kasghn không chạy được: GHN chặn share file BI ra
  * Gmail ngoài.
  *
@@ -41,8 +41,8 @@ var CFG = {
     cp: "1dTUdBrcO9srX-CB1CE0rqGY1q2BHsBypZC-Txv0n4qQ",
     fc: "15SfyGVvA8oiO97sJXRYgb2TE7WglEy5MdG1YDk_1l5A",
     aop: "1MlRUxvO1-WHxI-fRMy_yeIXm5nZwXK1mwxwN3dEkUOc",
-    // Page Khiếu nại. Để trống thì runDaily bỏ qua bước ticket.
-    ticket: "",
+    // Page Khiếu nại (Ticket.gs).
+    ticket: "1Q8dGx6C_URnz-biK0UMiygP4P4BskP93wcQXSgXqS7o",
   },
   tabs: { vol: "agg_vol_wk", cp: "agg_cp", meta: "agg_meta" },
   chunkRows: 50000,

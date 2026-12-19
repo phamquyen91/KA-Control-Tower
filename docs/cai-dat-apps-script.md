@@ -6,10 +6,10 @@ folder AOP. File BI gốc nằm trong Workspace GHN, không share được cho s
 account của web, nên luồng là:
 
 ```
-File BI gốc (không đổi gì)  ──Apps Script, quyenpt1@ghn.vn, 8h sáng──▶  6 sheet Tower (chủ kasghn2026@gmail.com)  ──service account──▶  web
+File BI gốc (không đổi gì)  ──Apps Script, quyenpt1@ghn.vn, 8h sáng──▶  7 sheet Tower (chủ kasghn2026@gmail.com)  ──service account──▶  web
 ```
 
-6 sheet Tower nằm trong folder
+7 sheet Tower nằm trong folder
 [KA SPE Control Tower V2](https://drive.google.com/drive/folders/18kKBw8Yj40fZEuMUoVOLcC9YeEG9cZIE),
 **mỗi nguồn một sheet** để dễ kiểm soát và bàn giao (đổi chủ đúng sheet đó):
 
@@ -37,7 +37,7 @@ File **"Phiếu Inhouse - IH"** không thuộc phạm vi script này.
 ## 1. Chạy bằng tài khoản nào
 
 Chạy script bằng một tài khoản **@ghn.vn** đọc được cả 4 file BI, folder FC,
-folder AOP và có quyền **sửa** 6 sheet Tower. Hiện là **quyenpt1@ghn.vn** (cài
+folder AOP và có quyền **sửa** 7 sheet Tower. Hiện là **quyenpt1@ghn.vn** (cài
 06/12/2026). Trigger hằng ngày chạy dưới tài khoản đã bấm `installTrigger`.
 
 Không dùng tài khoản Gmail sở hữu sheet Tower (kasghn2026@gmail.com): Workspace
@@ -73,18 +73,13 @@ dòng `warning` là đủ.
 
 Tương tự, chạy `runAop` một lần để bóc AOP ngay rồi xem tab `aop_monthly_meta`.
 
-## Bật nguồn Khiếu nại (Ticket.gs)
+## Nguồn Khiếu nại (Ticket.gs)
 
-Nguồn: file BI "KAS tower control - ticket", tab `ticket_daily`. Khi chưa làm các
-bước này, page Khiếu nại dùng bản chụp `lib/snapshot/ticket.ts`.
-
-1. Bằng kasghn2026@gmail.com: tạo một Google Sheet trống trong folder KA SPE
-   Control Tower V2, share quyền **sửa** cho quyenpt1@ghn.vn và quyền **xem** cho
-   service account của web.
-2. Điền ID sheet đó vào `CFG.out.ticket` (`scripts/apps-script/Code.gs`) và
-   `TOWER_SHEETS.ticket` (`lib/towerSheets.ts`), deploy web.
-3. Trong project KA Control Tower V2: dán lại `Code.gs`, tạo file `Ticket.gs`,
-   chạy `runTicket` một lần. Từ đó `runDaily` tự gọi mỗi sáng.
+Nguồn: file BI "KAS tower control - ticket", tab `ticket_daily`. Sheet đích do
+kasghn2026@gmail.com sở hữu, ID ở `CFG.out.ticket` và `TOWER_SHEETS.ticket`.
+Cài lần đầu: dán lại `Code.gs`, tạo file `Ticket.gs`, chạy `runTicket` một lần;
+từ đó `runDaily` tự gọi mỗi sáng. Sheet chưa có số thì web dùng bản chụp
+`lib/snapshot/ticket.ts`.
 
 Làm mới bản chụp: tải tab `ticket_daily` về CSV rồi chạy
 `node scripts/gen-snapshot-ticket.mjs <ticket.csv> <YYYY-MM-DD>`.
@@ -134,7 +129,7 @@ nhờ team data kiểm tra, vì script gộp chỉ đọc được số mà file
 
 ## 5. Web nhận số
 
-Web đọc 6 sheet Tower qua service account sẵn có, cache 1 giờ. Không cần deploy lại.
+Web đọc 7 sheet Tower qua service account sẵn có, cache 1 giờ. Không cần deploy lại.
 
 ## Cập nhật bản chụp trong repo (dự phòng)
 
